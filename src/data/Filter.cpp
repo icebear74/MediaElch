@@ -342,6 +342,13 @@ bool Filter::accepts(TvShow* show)
     if (isInfo(TvShowFilters::Title)) {
         return show->title().contains(m_shortText, Qt::CaseInsensitive);
     }
+    if (isInfo(TvShowFilters::Scraped)) {
+        return (m_hasInfo && show->infoLoaded()) || (!m_hasInfo && !show->infoLoaded());
+    }
+    if (isInfo(TvShowFilters::Poster)) {
+        return (m_hasInfo && show->hasImage(ImageType::TvShowPoster))
+               || (!m_hasInfo && !show->hasImage(ImageType::TvShowPoster));
+    }
     return true;
 }
 
@@ -349,6 +356,17 @@ bool Filter::accepts(TvShowEpisode* episode)
 {
     if (isInfo(TvShowFilters::Title)) {
         return episode->title().contains(m_shortText, Qt::CaseInsensitive);
+    }
+    if (isInfo(TvShowFilters::Scraped)) {
+        return (m_hasInfo && episode->infoLoaded()) || (!m_hasInfo && !episode->infoLoaded());
+    }
+    if (isInfo(TvShowFilters::Poster)) {
+        TvShow* show = episode->tvShow();
+        if (show == nullptr) {
+            return false;
+        }
+        return (m_hasInfo && show->hasImage(ImageType::TvShowPoster))
+               || (!m_hasInfo && !show->hasImage(ImageType::TvShowPoster));
     }
     return true;
 }

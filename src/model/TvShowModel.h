@@ -33,6 +33,8 @@ const int LogoPath = Qt::UserRole + 17;
 const int FilePath = Qt::UserRole + 18;
 const int HasDummyEpisodes = Qt::UserRole + 20;
 const int SortTitleRole = Qt::UserRole + 21; // since v2.12.1
+const int FirstAiredRole = Qt::UserRole + 22;
+const int ScrapedRole = Qt::UserRole + 23;
 } // namespace TvShowRoles
 
 /// \brief The TvShowModel is responsible for handling *all* TV shows and episodes. A single
@@ -79,5 +81,5 @@ private:
 private:
     TvShowRootModelItem m_rootItem;
 
-    QMap<int, QMap<bool, QIcon>> m_icons;
+    QMap<int, QMap<int, QIcon>> m_icons;
 };

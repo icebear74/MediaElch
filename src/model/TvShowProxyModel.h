@@ -9,8 +9,17 @@ class TvShowProxyModel : public QSortFilterProxyModel
     Q_OBJECT
 
 public:
+    enum class SortMode
+    {
+        Title,
+        FirstAired,
+        EpisodeCount,
+        ScrapeStatus
+    };
+
     explicit TvShowProxyModel(QObject* parent = nullptr);
     void setFilter(QVector<Filter*> filters, QString text);
+    void setSortMode(SortMode mode);
 
 protected:
     bool filterAcceptsRow(int source_row, const QModelIndex& source_parent) const override;
@@ -22,4 +31,5 @@ protected:
 private:
     QVector<Filter*> m_filters;
     QString m_filterText;
+    SortMode m_sortMode = SortMode::Title;
 };

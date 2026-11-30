@@ -498,6 +498,21 @@ void FilterWidget::initAvailableFilters()
     // clang-format on
 
     m_availableTvShowFilters << new Filter(tr("Title"), "", QStringList(), TvShowFilters::Title, true);
+    m_availableTvShowFilters << new Filter(tr("TV show is not scraped"),
+        tr("Not scraped"),
+        {tr("Scraped"), tr("Not scraped")},
+        TvShowFilters::Scraped,
+        false);
+    m_availableTvShowFilters << new Filter(
+        tr("TV show is scraped"), tr("Scraped"), {tr("Scraped")}, TvShowFilters::Scraped, true);
+    m_availableTvShowFilters << new Filter(
+        tr("TV show has no poster"),
+        tr("No poster"),
+        {tr("Poster"), tr("No poster")},
+        TvShowFilters::Poster,
+        false);
+    m_availableTvShowFilters << new Filter(
+        tr("TV show has a poster"), tr("Poster"), {tr("Poster")}, TvShowFilters::Poster, true);
     m_availableConcertFilters << new Filter(tr("Title"), "", QStringList(), ConcertFilters::Title, true);
     m_availableMusicFilters << new Filter(tr("Title"), "", QStringList(), MusicFilters::Title, true);
 }

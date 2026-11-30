@@ -183,7 +183,9 @@ enum class MovieFilters : int
 
 enum class TvShowFilters : int
 {
-    Title = 26
+    Title = 26,
+    Scraped = 39,
+    Poster = 40
 };
 
 enum class ConcertFilters : int

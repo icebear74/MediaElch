@@ -2,10 +2,13 @@
 
 #include "data/tv_show/TvShow.h"
 #include "data/tv_show/TvShowEpisode.h"
+#include "model/MediaStatusColumn.h"
 #include "model/TvShowModel.h"
+#include "model/TvShowProxyModel.h"
 #include "scrapers/tv_show/empty/EmptyTvScraper.h"
 
 #include <QAbstractItemModelTester>
+#include <QIcon>
 #include <QSignalSpy>
 #include <memory>
 
@@ -62,6 +65,58 @@ TEST_CASE("TvShowModel", "[model][tv_show]")
         const QVariant v = model.data(model.index(0, 0), Qt::DisplayRole);
         CHECK(v.isValid());
     }
+}
+
+TEST_CASE("TV show list can be sorted and filtered", "[model][tv_show]")
+{
+    TvShow alpha;
+    alpha.setTitle("Alpha");
+    alpha.setFirstAired(QDate(2020, 1, 1));
+    TvShow zulu;
+    zulu.setTitle("Zulu");
+    zulu.setFirstAired(QDate(2010, 1, 1));
+
+    TvShowModel sourceModel;
+    sourceModel.appendShow(&alpha);
+    sourceModel.appendShow(&zulu);
+    TvShowProxyModel proxyModel;
+    proxyModel.setSourceModel(&sourceModel);
+    proxyModel.sort(0, Qt::AscendingOrder);
+
+    REQUIRE(proxyModel.rowCount() == 2);
+    CHECK(sourceModel.getItem(proxyModel.mapToSource(proxyModel.index(0, 0))).tvShow() == &alpha);
+
+    proxyModel.setSortMode(TvShowProxyModel::SortMode::FirstAired);
+    CHECK(sourceModel.getItem(proxyModel.mapToSource(proxyModel.index(0, 0))).tvShow() == &zulu);
+
+    Filter notScraped("TV show is not scraped", "Not scraped", {}, TvShowFilters::Scraped, false);
+    proxyModel.setFilter({&notScraped}, {});
+    CHECK(proxyModel.rowCount() == 2);
+
+    alpha.setImage(ImageType::TvShowPoster, QByteArray("poster"));
+    Filter withoutPoster("TV show has no poster", "No poster", {}, TvShowFilters::Poster, false);
+    proxyModel.setFilter({&withoutPoster}, {});
+    REQUIRE(proxyModel.rowCount() == 1);
+    CHECK(sourceModel.getItem(proxyModel.mapToSource(proxyModel.index(0, 0))).tvShow() == &zulu);
+}
+
+TEST_CASE("TV show artwork status is yellow when a season image is missing", "[model][tv_show]")
+{
+    TvShow show;
+    TvShowEpisode episode;
+    episode.setSeason(SeasonNumber(1));
+    episode.setEpisode(EpisodeNumber(1));
+    episode.setShow(&show);
+    show.addEpisode(&episode);
+    show.setImage(ImageType::TvShowPoster, QByteArray("show poster"));
+    show.setSeasonImage(SeasonNumber(1), ImageType::TvShowSeasonPoster, QByteArray{});
+
+    TvShowModel model;
+    model.appendShow(&show);
+
+    const QIcon actual = model.index(0, 1).data(Qt::DecorationRole).value<QIcon>();
+    const QIcon expected = iconWithMediaStatusColor("viewimage", MediaStatusState::YELLOW);
+    CHECK(actual.pixmap(16, 16).toImage() == expected.pixmap(16, 16).toImage());
 }
 
 TEST_CASE("Scraping a TV show preserves its title when the scraper returns an empty title", "[model][tv_show]")
