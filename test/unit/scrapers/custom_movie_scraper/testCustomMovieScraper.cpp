@@ -142,6 +142,149 @@ TEST_CASE("CustomMovieScraper scrapes correct movie details", "[CustomMovieScrap
     }
 }
 
+TEST_CASE("Custom movie fields use fallback only when primary has no value", "[CustomMovieScraper][fallback]")
+{
+    auto setup = setupCustomMovieScraperStubs(2);
+    auto* primary = setup.scrapers[0].get();
+    auto* fallback = setup.scrapers[1].get();
+    setup.mainConfig.scraperMap[primary].details = {MovieScraperInfo::Title, MovieScraperInfo::Overview};
+    setup.mainConfig.scraperMap.remove(fallback);
+    MovieScrapeJob::Config fallbackConfig;
+    fallbackConfig.details = {MovieScraperInfo::Title, MovieScraperInfo::Overview};
+    setup.mainConfig.fallbackMap.insert(fallback, fallbackConfig);
+
+    SECTION("preserves primary values and does not load fallback")
+    {
+        auto job = makeScrapeJob(setup.mainConfig);
+        test::scrapeMovieScraperSync(job.get(), false);
+        CHECK(job->movie().title() == "name-0");
+        CHECK(job->movie().overview() == "overview-0");
+        CHECK(fallback->scrapeConfigs.isEmpty());
+    }
+
+    SECTION("loads only missing fields")
+    {
+        primary->stub_movie.setOverview({});
+        auto job = makeScrapeJob(setup.mainConfig);
+        test::scrapeMovieScraperSync(job.get(), false);
+        CHECK(job->movie().title() == "name-0");
+        CHECK(job->movie().overview() == "overview-1");
+        REQUIRE(fallback->scrapeConfigs.size() == 1);
+        CHECK(fallback->scrapeConfigs.first().details == QSet<MovieScraperInfo>{MovieScraperInfo::Overview});
+    }
+
+    SECTION("uses fallback for failed fields and reports the error")
+    {
+        primary->scrapeError = {mediaelch::ScraperError::Type::NetworkError, "failed", {}};
+        primary->partialScrapeDetails = {MovieScraperInfo::Title};
+        auto job = makeScrapeJob(setup.mainConfig);
+        test::scrapeMovieScraperSync(job.get(), true);
+        CHECK(job->movie().title() == "name-0");
+        CHECK(job->movie().overview() == "overview-1");
+        CHECK(job->errorString().contains("failed"));
+    }
+
+    SECTION("does not overwrite existing data when both sources are empty")
+    {
+        primary->stub_movie.setOverview({});
+        fallback->stub_movie.setOverview({});
+        auto job = makeScrapeJob(setup.mainConfig);
+        test::scrapeMovieScraperSync(job.get(), false);
+        Movie existing;
+        existing.setOverview("existing");
+        copyDetailsToMovie(existing, job->movie(), job->successfulDetails(), false, false);
+        CHECK(existing.overview() == "existing");
+    }
+
+    SECTION("fills missing artwork without replacing a successful primary image type")
+    {
+        setup.mainConfig.scraperMap[primary].details = {
+            MovieScraperInfo::Poster, MovieScraperInfo::Backdrop};
+        setup.mainConfig.fallbackMap[fallback].details = {
+            MovieScraperInfo::Poster, MovieScraperInfo::Backdrop};
+        Poster primaryBackdrop;
+        primaryBackdrop.originalUrl = QUrl("https://example.com/primary-backdrop");
+        primary->stub_movie.images().addBackdrop(primaryBackdrop);
+        Poster fallbackPoster;
+        fallbackPoster.originalUrl = QUrl("https://example.com/fallback-poster");
+        fallback->stub_movie.images().addPoster(fallbackPoster);
+
+        auto job = makeScrapeJob(setup.mainConfig);
+        test::scrapeMovieScraperSync(job.get(), false);
+
+        REQUIRE(fallback->scrapeConfigs.size() == 1);
+        CHECK(fallback->scrapeConfigs.first().details == QSet<MovieScraperInfo>{MovieScraperInfo::Poster});
+        REQUIRE(job->movie().constImages().posters().size() == 1);
+        REQUIRE(job->movie().constImages().backdrops().size() == 1);
+        CHECK(job->movie().constImages().posters().first().originalUrl == fallbackPoster.originalUrl);
+        CHECK(job->movie().constImages().backdrops().first().originalUrl == primaryBackdrop.originalUrl);
+    }
+
+    SECTION("uses fallback when the primary has no selected identifier")
+    {
+        setup.mainConfig.scraperMap.remove(primary);
+        auto job = makeScrapeJob(setup.mainConfig);
+        test::scrapeMovieScraperSync(job.get(), false);
+        CHECK(job->movie().title() == "name-1");
+        CHECK(job->movie().overview() == "overview-1");
+    }
+
+    SECTION("reports an unavailable fallback only if the field is missing")
+    {
+        setup.mainConfig.fallbackMap.remove(fallback);
+        setup.mainConfig.fallbackDetails = {MovieScraperInfo::Overview};
+        setup.mainConfig.unavailableFallbacks.insert(MovieScraperInfo::Overview, "missing ID");
+        primary->stub_movie.setOverview({});
+        auto job = makeScrapeJob(setup.mainConfig);
+        test::scrapeMovieScraperSync(job.get(), true);
+        CHECK(job->errorString().contains("missing ID"));
+        CHECK_FALSE(job->successfulDetails().contains(MovieScraperInfo::Overview));
+    }
+
+    SECTION("defers errors from artwork fallback until fanart has been checked")
+    {
+        setup.mainConfig.scraperMap.remove(primary);
+        setup.mainConfig.fallbackMap.remove(fallback);
+        MovieScrapeJob::Config artworkConfig;
+        artworkConfig.details = {MovieScraperInfo::Poster};
+        setup.mainConfig.scraperMap.insert(fallback, artworkConfig);
+        setup.mainConfig.fanartFallbacks.insert(MovieScraperInfo::Poster, fallback);
+        fallback->scrapeError = {mediaelch::ScraperError::Type::NetworkError, "fallback failed", {}};
+        auto job = makeScrapeJob(setup.mainConfig);
+        test::scrapeMovieScraperSync(job.get(), false);
+        CHECK(job->deferredFallbackErrors().value(MovieScraperInfo::Poster).contains("fallback failed"));
+    }
+}
+
+TEST_CASE("Custom movie artwork prefers the configured source", "[CustomMovieScraper][fallback]")
+{
+    Poster fanartPoster;
+    fanartPoster.originalUrl = QUrl("https://example.com/fanart");
+    Poster moviePoster;
+    moviePoster.originalUrl = QUrl("https://example.com/movie");
+    const QMap<ImageType, QVector<Poster>> fanart{{ImageType::MoviePoster, {fanartPoster}}};
+    const QMap<ImageType, QVector<Poster>> movie{{ImageType::MoviePoster, {moviePoster}}};
+
+    CHECK(MovieController::selectCustomMovieImages(fanart, movie, {ImageType::MoviePoster})
+              .value(ImageType::MoviePoster).first().originalUrl == fanartPoster.originalUrl);
+    CHECK(MovieController::selectCustomMovieImages({}, movie, {ImageType::MoviePoster})
+              .value(ImageType::MoviePoster).first().originalUrl == moviePoster.originalUrl);
+    CHECK(MovieController::selectCustomMovieImages(fanart, movie, {})
+              .value(ImageType::MoviePoster).first().originalUrl == moviePoster.originalUrl);
+    CHECK(MovieController::selectCustomMovieImages(fanart, {}, {})
+              .value(ImageType::MoviePoster).first().originalUrl == fanartPoster.originalUrl);
+    CHECK(MovieController::selectCustomMovieImages({}, {}, {}).isEmpty());
+
+    QMap<ImageType, QVector<Poster>> partialFanart = fanart;
+    partialFanart.insert(ImageType::MovieLogo, {});
+    QMap<ImageType, QVector<Poster>> tmdbImages = movie;
+    tmdbImages.insert(ImageType::MovieLogo, {moviePoster});
+    const auto selected = MovieController::selectCustomMovieImages(
+        partialFanart, tmdbImages, {ImageType::MoviePoster, ImageType::MovieLogo});
+    CHECK(selected.value(ImageType::MoviePoster).first().originalUrl == fanartPoster.originalUrl);
+    CHECK(selected.value(ImageType::MovieLogo).first().originalUrl == moviePoster.originalUrl);
+}
+
 TEST_CASE("Custom movie searches use IDs only with compatible scrapers", "[CustomMovieScraper][search]")
 {
     const ImdbId imdb("tt0322259");

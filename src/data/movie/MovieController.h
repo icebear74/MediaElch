@@ -68,6 +68,9 @@ public:
     void setForceFanartCdArt(const bool& force);
     void setForceFanartClearArt(const bool& force);
     void setForceFanartLogo(const bool& force);
+    static QMap<ImageType, QVector<Poster>> selectCustomMovieImages(QMap<ImageType, QVector<Poster>> fanart,
+        const QMap<ImageType, QVector<Poster>>& movieImages,
+        const QSet<ImageType>& fanartPrimary);
 
 signals:
     void sigLoadStarted(Movie*);
@@ -80,6 +83,7 @@ signals:
 
 private slots:
     void onFanartLoadDone(Movie* movie, QMap<ImageType, QVector<Poster>> posters);
+    void onFanartError(Movie* movie, const QString& error);
     void onAllDownloadsFinished();
     void onDownloadFinished(DownloadManagerElement elem);
 
@@ -96,4 +100,9 @@ private:
     bool m_forceFanartClearArt;
     bool m_forceFanartCdArt;
     bool m_forceFanartLogo;
+    bool m_customImageSelection{false};
+    QMap<ImageType, QVector<Poster>> m_customImageCandidates;
+    QSet<ImageType> m_customFanartPrimary;
+    QMap<ImageType, QString> m_customImageErrors;
+    QString m_customFanartId;
 };

@@ -6,6 +6,41 @@
 namespace mediaelch {
 namespace scraper {
 
+bool movieDetailHasValue(const Movie& movie, MovieScraperInfo detail, bool usePlotForOutline)
+{
+    switch (detail) {
+    case MovieScraperInfo::Title: return !movie.title().trimmed().isEmpty();
+    case MovieScraperInfo::Tagline: return !movie.tagline().trimmed().isEmpty();
+    case MovieScraperInfo::Rating: return movie.ratings().hasRating();
+    case MovieScraperInfo::Released: return movie.released().isValid();
+    case MovieScraperInfo::Runtime: return movie.runtime().count() > 0;
+    case MovieScraperInfo::Certification: return movie.certification().isValid();
+    case MovieScraperInfo::Trailer: return !movie.trailer().isEmpty();
+    case MovieScraperInfo::TvShowLinks: return !movie.tvShowLinks().isEmpty();
+    case MovieScraperInfo::Overview: return !movie.overview().trimmed().isEmpty();
+    case MovieScraperInfo::Outline:
+        return !movie.outline().trimmed().isEmpty() || (usePlotForOutline && !movie.overview().trimmed().isEmpty());
+    case MovieScraperInfo::Poster: return !movie.constImages().posters().isEmpty();
+    case MovieScraperInfo::Backdrop: return !movie.constImages().backdrops().isEmpty();
+    case MovieScraperInfo::Actors: return movie.actors().size() != 0;
+    case MovieScraperInfo::Genres: return !movie.genres().isEmpty();
+    case MovieScraperInfo::Studios: return !movie.studios().isEmpty();
+    case MovieScraperInfo::Countries: return !movie.countries().isEmpty();
+    case MovieScraperInfo::Writer: return !movie.writer().trimmed().isEmpty();
+    case MovieScraperInfo::Director: return !movie.director().trimmed().isEmpty();
+    case MovieScraperInfo::Tags: return !movie.tags().isEmpty();
+    case MovieScraperInfo::Set: return !movie.set().name.trimmed().isEmpty() || movie.set().tmdbId.isValid();
+    case MovieScraperInfo::Logo: return !movie.constImages().logos().isEmpty();
+    case MovieScraperInfo::CdArt: return !movie.constImages().discArts().isEmpty();
+    case MovieScraperInfo::ClearArt: return !movie.constImages().clearArts().isEmpty();
+    case MovieScraperInfo::Banner: return !movie.constImages().image(ImageType::MovieBanner).isEmpty();
+    case MovieScraperInfo::Thumb: return !movie.constImages().image(ImageType::MovieThumb).isEmpty();
+    case MovieScraperInfo::Invalid:
+    case MovieScraperInfo::ExtraFanarts: return false;
+    }
+    return false;
+}
+
 namespace {
 
 // TODO: Option "only replace if source has value"

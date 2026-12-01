@@ -34,6 +34,7 @@ public:
     mediaelch::ScraperError scrapeError;
     QSet<MovieScraperInfo> partialScrapeDetails;
     QVector<mediaelch::scraper::MovieSearchJob::Config> searchConfigs;
+    QVector<mediaelch::scraper::MovieScrapeJob::Config> scrapeConfigs;
 
 private:
     ScraperMeta m_meta;

@@ -359,6 +359,14 @@ void MovieMultiScrapeDialog::startNextCustomScraperSearch()
     using namespace mediaelch::scraper;
 
     QVector<MovieScraper*> scrapersLeft = remainingScrapersForCustomScraperSearch();
+    for (auto* scraper : scrapersLeft) {
+        const auto id = CustomMovieScraper::knownMovieIdForScraper(
+            scraper->meta().identifier, m_currentMovie->imdbId(), m_currentMovie->tmdbId());
+        if (!id.str().isEmpty()) {
+            m_currentIds.insert(scraper, id);
+        }
+    }
+    scrapersLeft = remainingScrapersForCustomScraperSearch();
 
     if (scrapersLeft.isEmpty()) {
         if (m_currentIds.isEmpty()) {

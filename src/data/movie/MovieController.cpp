@@ -8,6 +8,7 @@
 #include "media/NameFormatter.h"
 #include "media_center/MediaCenterInterface.h"
 #include "network/DownloadManager.h"
+#include "scrapers/image/FanartTv.h"
 #include "scrapers/movie/MovieMerger.h"
 #include "scrapers/movie/MovieScraper.h"
 #include "scrapers/movie/custom/CustomMovieScrapeJob.h"
@@ -165,6 +166,11 @@ void MovieController::loadData(QHash<mediaelch::scraper::MovieScraper*, mediaelc
     emit sigLoadStarted(m_movie);
 
     m_infosToLoad = details;
+    m_customImageSelection = false;
+    m_customImageCandidates.clear();
+    m_customFanartPrimary.clear();
+    m_customImageErrors.clear();
+    m_customFanartId.clear();
 
     const MovieIdentifier id = ids.constBegin().value();
 
@@ -176,6 +182,17 @@ void MovieController::loadData(QHash<mediaelch::scraper::MovieScraper*, mediaelc
         // TODO: Maybe use some custom loadMovie() function? This seems hacky.
         //       There could be only a single scraper being used.
         mediaelch::scraper::CustomMovieScraper& custom = Manager::instance()->scrapers().customMovieScraper();
+        QString selectedImdbId;
+        for (auto it = ids.cbegin(); it != ids.cend(); ++it) {
+            if (it.key()->meta().identifier == TmdbMovie::ID && TmdbId::isValidFormat(it.value().str())) {
+                m_customFanartId = it.value().str();
+            } else if (ImdbId::isValidFormat(it.value().str())) {
+                selectedImdbId = it.value().str();
+            }
+        }
+        if (m_customFanartId.isEmpty()) {
+            m_customFanartId = selectedImdbId;
+        }
         custom.setScraperMovieIds(std::move(ids));
         scraper = &custom;
 
@@ -231,7 +248,25 @@ void MovieController::loadData(QHash<mediaelch::scraper::MovieScraper*, mediaelc
 
     connect(scrapeJob, &MovieScrapeJob::loadFinished, this, [this, scraper](MovieScrapeJob* job) { //
         job->deleteLater();
-        const auto loadedDetails = job->successfulDetails();
+        auto loadedDetails = job->successfulDetails();
+        if (scraper->meta().identifier == mediaelch::scraper::CustomMovieScraper::ID) {
+            const QSet<MovieScraperInfo> imageDetails{MovieScraperInfo::Poster,
+                MovieScraperInfo::Backdrop,
+                MovieScraperInfo::Logo,
+                MovieScraperInfo::ClearArt,
+                MovieScraperInfo::CdArt,
+                MovieScraperInfo::Banner,
+                MovieScraperInfo::Thumb};
+            const auto& primary = Settings::instance()->customMovieScraper();
+            const auto& fallback = Settings::instance()->customMovieScraperFallback();
+            for (auto detail : imageDetails) {
+                if (m_infosToLoad.contains(detail) && !primary.value(detail).isEmpty()
+                    && !fallback.value(detail).isEmpty()) {
+                    loadedDetails.subtract(imageDetails);
+                    break;
+                }
+            }
+        }
         if (!loadedDetails.isEmpty()) {
             copyDetailsToMovie(*m_movie,
                 job->movie(),
@@ -290,6 +325,81 @@ void MovieController::scraperLoadDone(mediaelch::scraper::MovieScraper* scraper,
     const bool isCustomMovieScraper = scraper->meta().identifier == mediaelch::scraper::CustomMovieScraper::ID;
 
     QSet<ImageType> images;
+    if (isCustomMovieScraper) {
+        const auto& primary = Settings::instance()->customMovieScraper();
+        const auto& fallback = Settings::instance()->customMovieScraperFallback();
+        const QMap<MovieScraperInfo, ImageType> imageTypes{
+            {MovieScraperInfo::Poster, ImageType::MoviePoster},
+            {MovieScraperInfo::Backdrop, ImageType::MovieBackdrop},
+            {MovieScraperInfo::Logo, ImageType::MovieLogo},
+            {MovieScraperInfo::ClearArt, ImageType::MovieClearArt},
+            {MovieScraperInfo::CdArt, ImageType::MovieCdArt},
+            {MovieScraperInfo::Banner, ImageType::MovieBanner},
+            {MovieScraperInfo::Thumb, ImageType::MovieThumb}};
+        for (auto it = imageTypes.cbegin(); it != imageTypes.cend(); ++it) {
+            if (infosToLoad().contains(it.key()) && !fallback.value(it.key()).isEmpty()
+                && !primary.value(it.key()).isEmpty()) {
+                m_customImageSelection = true;
+                break;
+            }
+        }
+        if (m_customImageSelection) {
+            const auto* customJob = dynamic_cast<const mediaelch::scraper::CustomMovieScrapeJob*>(job);
+            const auto deferredErrors = customJob != nullptr ? customJob->deferredFallbackErrors()
+                                                             : QMap<MovieScraperInfo, QString>{};
+            const auto& fresh = job->movie().constImages();
+            m_customImageCandidates.insert(ImageType::MoviePoster, fresh.posters());
+            m_customImageCandidates.insert(ImageType::MovieBackdrop, fresh.backdrops());
+            m_customImageCandidates.insert(ImageType::MovieLogo, fresh.logos());
+            m_customImageCandidates.insert(ImageType::MovieClearArt, fresh.clearArts());
+            m_customImageCandidates.insert(ImageType::MovieCdArt, fresh.discArts());
+            for (auto it = imageTypes.cbegin(); it != imageTypes.cend(); ++it) {
+                if (!infosToLoad().contains(it.key()) || primary.value(it.key()).isEmpty()) {
+                    m_customImageCandidates.remove(it.value());
+                    continue;
+                }
+                const bool fanartPrimary = primary.value(it.key()) == QStringLiteral("images.fanarttv");
+                if (deferredErrors.contains(it.key())) {
+                    m_customImageErrors.insert(it.value(), deferredErrors.value(it.key()));
+                }
+                if (fanartPrimary) {
+                    m_customFanartPrimary.insert(it.value());
+                    images.insert(it.value());
+                } else if (fallback.value(it.key()) == QStringLiteral("images.fanarttv")
+                           && m_customImageCandidates.value(it.value()).isEmpty()) {
+                    images.insert(it.value());
+                }
+            }
+            QString fanartId = m_customFanartId;
+            if (job->movie().tmdbId().isValid()) {
+                fanartId = job->movie().tmdbId().toString();
+            } else if (fanartId.isEmpty() && job->movie().imdbId().isValid()) {
+                fanartId = job->movie().imdbId().toString();
+            }
+            if (fanartId.isEmpty()) {
+                fanartId = m_movie->tmdbId().isValid() ? m_movie->tmdbId().toString() : m_movie->imdbId().toString();
+            }
+            if (!images.isEmpty() && !fanartId.isEmpty()) {
+                connect(Manager::instance()->fanartTv(),
+                    &mediaelch::scraper::FanartTv::movieImagesError,
+                    this,
+                    &MovieController::onFanartError,
+                    Qt::UniqueConnection);
+                connect(Manager::instance()->fanartTv(),
+                    &mediaelch::scraper::ImageProvider::sigMovieImagesLoaded,
+                    this,
+                    &MovieController::onFanartLoadDone,
+                    Qt::UniqueConnection);
+                Manager::instance()->fanartTv()->movieImages(m_movie, TmdbId(fanartId), images);
+            } else {
+                if (!images.isEmpty()) {
+                    NotificationBox::instance()->showError(tr("Fanart.tv: no IMDb or TMDB ID available"), 6s);
+                }
+                onFanartLoadDone(m_movie, {});
+            }
+            return;
+        }
+    }
     mediaelch::scraper::MovieScraper* sigScraper = scraper;
 
     mediaelch::scraper::CustomMovieScraper& custom = Manager::instance()->scrapers().customMovieScraper();
@@ -353,6 +463,25 @@ void MovieController::scraperLoadDone(mediaelch::scraper::MovieScraper* scraper,
     }
 }
 
+void MovieController::onFanartError(Movie* movie, const QString& error)
+{
+    if (movie == m_movie && m_customImageSelection) {
+        NotificationBox::instance()->showError(tr("Fanart.tv: %1").arg(error), std::chrono::seconds(6));
+    }
+}
+
+QMap<ImageType, QVector<Poster>> MovieController::selectCustomMovieImages(QMap<ImageType, QVector<Poster>> fanart,
+    const QMap<ImageType, QVector<Poster>>& movieImages,
+    const QSet<ImageType>& fanartPrimary)
+{
+    for (auto it = movieImages.cbegin(); it != movieImages.cend(); ++it) {
+        if (!it.value().isEmpty() && (!fanartPrimary.contains(it.key()) || fanart.value(it.key()).isEmpty())) {
+            fanart.insert(it.key(), it.value());
+        }
+    }
+    return fanart;
+}
+
 void MovieController::onFanartLoadDone(Movie* movie, QMap<ImageType, QVector<Poster>> posters)
 {
     if (movie != m_movie) {
@@ -365,20 +494,33 @@ void MovieController::onFanartLoadDone(Movie* movie, QMap<ImageType, QVector<Pos
     m_forceFanartCdArt = false;
     m_forceFanartClearArt = false;
 
-    if (infosToLoad().contains(MovieScraperInfo::Poster) && !m_movie->images().posters().isEmpty()) {
-        posters.insert(ImageType::MoviePoster, QVector<Poster>() << m_movie->images().posters().at(0));
-    }
-    if (infosToLoad().contains(MovieScraperInfo::Backdrop) && !m_movie->images().backdrops().isEmpty()) {
-        posters.insert(ImageType::MovieBackdrop, QVector<Poster>() << m_movie->images().backdrops().at(0));
-    }
-    if (infosToLoad().contains(MovieScraperInfo::CdArt) && !m_movie->images().discArts().isEmpty()) {
-        posters.insert(ImageType::MovieCdArt, QVector<Poster>() << m_movie->images().discArts().at(0));
-    }
-    if (infosToLoad().contains(MovieScraperInfo::ClearArt) && !m_movie->images().clearArts().isEmpty()) {
-        posters.insert(ImageType::MovieClearArt, QVector<Poster>() << m_movie->images().clearArts().at(0));
-    }
-    if (infosToLoad().contains(MovieScraperInfo::Logo) && !m_movie->images().logos().isEmpty()) {
-        posters.insert(ImageType::MovieLogo, QVector<Poster>() << m_movie->images().logos().at(0));
+    if (m_customImageSelection) {
+        for (auto it = m_customImageErrors.cbegin(); it != m_customImageErrors.cend(); ++it) {
+            if (posters.value(it.key()).isEmpty() && m_customImageCandidates.value(it.key()).isEmpty()) {
+                NotificationBox::instance()->showError(it.value(), std::chrono::seconds(6));
+            }
+        }
+        posters = selectCustomMovieImages(std::move(posters), m_customImageCandidates, m_customFanartPrimary);
+        m_customImageSelection = false;
+        m_customImageCandidates.clear();
+        m_customFanartPrimary.clear();
+        m_customImageErrors.clear();
+    } else {
+        if (infosToLoad().contains(MovieScraperInfo::Poster) && !m_movie->images().posters().isEmpty()) {
+            posters.insert(ImageType::MoviePoster, QVector<Poster>() << m_movie->images().posters().at(0));
+        }
+        if (infosToLoad().contains(MovieScraperInfo::Backdrop) && !m_movie->images().backdrops().isEmpty()) {
+            posters.insert(ImageType::MovieBackdrop, QVector<Poster>() << m_movie->images().backdrops().at(0));
+        }
+        if (infosToLoad().contains(MovieScraperInfo::CdArt) && !m_movie->images().discArts().isEmpty()) {
+            posters.insert(ImageType::MovieCdArt, QVector<Poster>() << m_movie->images().discArts().at(0));
+        }
+        if (infosToLoad().contains(MovieScraperInfo::ClearArt) && !m_movie->images().clearArts().isEmpty()) {
+            posters.insert(ImageType::MovieClearArt, QVector<Poster>() << m_movie->images().clearArts().at(0));
+        }
+        if (infosToLoad().contains(MovieScraperInfo::Logo) && !m_movie->images().logos().isEmpty()) {
+            posters.insert(ImageType::MovieLogo, QVector<Poster>() << m_movie->images().logos().at(0));
+        }
     }
 
     QVector<DownloadManagerElement> downloads;

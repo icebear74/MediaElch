@@ -25,6 +25,7 @@ mediaelch::scraper::MovieSearchJob* StubMovieScraper::search(mediaelch::scraper:
 mediaelch::scraper::MovieScrapeJob* StubMovieScraper::loadMovie(mediaelch::scraper::MovieScrapeJob::Config config)
 {
     using namespace mediaelch::scraper;
+    scrapeConfigs.append(config);
     return new StubMovieScrapeJob(std::move(config), stub_movie, scrapeError, partialScrapeDetails, this);
 }
 

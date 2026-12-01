@@ -313,11 +313,14 @@ void Settings::loadSettings()
     }
 
     m_customMovieScraper.clear();
+    m_customMovieScraperFallback.clear();
     int customMovieScraperSize = settings()->beginReadArray(KEY_CUSTOM_MOVIE_SCRAPER);
     for (int i = 0; i < customMovieScraperSize; ++i) {
         settings()->setArrayIndex(i);
         m_customMovieScraper.insert(
             MovieScraperInfo(settings()->value("Info").toInt()), settings()->value("Scraper").toString());
+        m_customMovieScraperFallback.insert(
+            MovieScraperInfo(settings()->value("Info").toInt()), settings()->value("Fallback").toString());
     }
     settings()->endArray();
     m_customMovieSearchFallbacks = settings()->value(KEY_CUSTOM_MOVIE_SEARCH_FALLBACKS).toStringList();
@@ -429,6 +432,7 @@ void Settings::saveSettings()
         settings()->setArrayIndex(i++);
         settings()->setValue("Info", static_cast<int>(it.key()));
         settings()->setValue("Scraper", it.value());
+        settings()->setValue("Fallback", m_customMovieScraperFallback.value(it.key()));
     }
     settings()->endArray();
 
@@ -947,6 +951,16 @@ bool Settings::dontShowDeleteImageConfirm() const
 const QMap<MovieScraperInfo, QString>& Settings::customMovieScraper() const
 {
     return m_customMovieScraper;
+}
+
+const QMap<MovieScraperInfo, QString>& Settings::customMovieScraperFallback() const
+{
+    return m_customMovieScraperFallback;
+}
+
+void Settings::setCustomMovieScraperFallback(QMap<MovieScraperInfo, QString> fallback)
+{
+    m_customMovieScraperFallback = std::move(fallback);
 }
 
 void Settings::setCustomMovieScraper(QMap<MovieScraperInfo, QString> customMovieScraper)

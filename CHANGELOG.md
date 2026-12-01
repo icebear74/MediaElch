@@ -67,6 +67,8 @@
   - If there is a syntax error in the `<value>`s or `{conditions}`, the field will by
     highlighted red and the tooltip will tell you what the issue is (#1840)
 - Custom Movie Scraper:
+  - Each movie field can optionally use a fallback source when its primary source fails or returns no value.
+    Fallback sources may require an additional movie search; Fanart.tv artwork can fall back to a movie scraper.
   - Outline can now be scraped separately from overview (#1975)
 
 ## 2.12.0 - 2024-10-13

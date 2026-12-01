@@ -39,7 +39,7 @@ private:
     Ui::ScraperSettingsWidget* ui = nullptr;
     Settings* m_settings = nullptr;
 
-    QComboBox* comboForMovieScraperInfo(MovieScraperInfo info);
+    QComboBox* comboForMovieScraperInfo(MovieScraperInfo info, bool fallback = false);
     QString titleForMovieScraperInfo(MovieScraperInfo info);
     void updateOmdbApiKeyWarning();
 

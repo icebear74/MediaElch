@@ -94,7 +94,12 @@
          </column>
          <column>
           <property name="text">
-           <string>Scraper</string>
+           <string>Primary scraper</string>
+          </property>
+         </column>
+         <column>
+          <property name="text">
+           <string>Fallback scraper</string>
           </property>
          </column>
         </widget>

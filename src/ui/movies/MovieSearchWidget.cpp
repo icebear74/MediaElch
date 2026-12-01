@@ -140,6 +140,10 @@ void MovieSearchWidget::startSearch()
             ids.append(custom.titleScraper()->meta().identifier);
         }
         ids.append(Settings::instance()->customMovieSearchFallbacks());
+        const QString titleFallback = Settings::instance()->customMovieScraperFallback().value(MovieScraperInfo::Title);
+        if (!titleFallback.isEmpty()) {
+            ids.append(titleFallback);
+        }
         ids.removeDuplicates();
         for (const QString& id : ids) {
             MovieScraper* scraper = Manager::instance()->scrapers().movieScraper(id);

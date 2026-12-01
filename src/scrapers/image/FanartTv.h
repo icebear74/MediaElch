@@ -98,6 +98,9 @@ public slots:
     void searchArtist(QString searchStr, int limit = 0) override;
     void searchAlbum(QString artistName, QString searchStr, int limit = 0) override;
 
+signals:
+    void movieImagesError(Movie* movie, QString error);
+
 private slots:
     void onSearchMovieFinished(mediaelch::scraper::MovieSearchJob* searchJob);
     void onLoadMovieDataFinished();

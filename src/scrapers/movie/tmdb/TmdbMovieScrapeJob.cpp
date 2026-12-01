@@ -44,8 +44,6 @@ void TmdbMovieScrapeJob::doStart()
                         MovieScraperInfo::Genres,
                         MovieScraperInfo::Studios,
                         MovieScraperInfo::Countries,
-                        MovieScraperInfo::Director,
-                        MovieScraperInfo::Writer,
                         MovieScraperInfo::Set});
 
                     // if the movie is part of a collection then download the collection data

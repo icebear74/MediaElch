@@ -131,52 +131,89 @@ MovieSearchJob* CustomMovieScraper::search(MovieSearchJob::Config config)
 MovieScrapeJob* CustomMovieScraper::loadMovie(MovieScrapeJob::Config config)
 {
     QHash<MovieScraper*, MovieScrapeJob::Config> scraperMap;
+    QHash<MovieScraper*, MovieScrapeJob::Config> fallbackMap;
+    QSet<MovieScraperInfo> fallbackDetails;
+    QSet<QString> missingSources;
+    QMap<MovieScraperInfo, QString> unavailableFallbacks;
+    QSet<MovieScraperInfo> deferredFallbackErrors;
+    QMap<MovieScraperInfo, MovieScraper*> fanartFallbacks;
 
     // TODO: Could we invert allDetails to QMap<Scraper*, QSet<Details>>?
     //       Would that make the loop below easier/faster?  We would need an intersection of both sets.
     const QMap<MovieScraperInfo, MovieScraper*> allDetails = detailsToScrapers();
+    const auto& primaryIds = Settings::instance()->customMovieScraper();
+    const auto& fallbackIds = Settings::instance()->customMovieScraperFallback();
 
     for (MovieScraperInfo detail : asConst(config.details)) {
-        if (!allDetails.contains(detail)) {
-            // If there is no scraper for this detail, just ignore it.
+        const QString primaryId = primaryIds.value(detail);
+        const QString fallbackId = fallbackIds.value(detail);
+        if (primaryId.isEmpty()) {
             continue;
         }
-
-        MovieScraper* detailScraper = allDetails[detail];
-        if (detailScraper == nullptr || !m_scraperMovieIds.contains(detailScraper)
-            || m_scraperMovieIds[detailScraper].str().isEmpty()) {
-            // If we don't have an identifier for the scraper, ignore it.
-            // Also, empty identifiers are used as placeholders for failed searches.
-            continue;
+        if (!fallbackId.isEmpty() && fallbackId != primaryId) {
+            fallbackDetails.insert(detail);
         }
-
-        if (!scraperMap.contains(detailScraper)) {
-            MovieScrapeJob::Config scraperConfig;
-            scraperConfig.identifier = m_scraperMovieIds[detailScraper];
-            // Use the user-configured language for each sub-scraper, not the
-            // hardcoded default locale.  Fall back to the default if no
-            // configuration is found (e.g. for image-only scrapers).
-            mediaelch::ScraperConfiguration* scraperSettings =
-                Manager::instance()->scrapers().movieScraperConfig(detailScraper->meta().identifier);
-            scraperConfig.locale =
-                (scraperSettings != nullptr) ? scraperSettings->language() : detailScraper->meta().defaultLocale;
-            scraperConfig.details = {};
-            scraperMap.insert(detailScraper, scraperConfig);
+        auto addDetail = [&](QHash<MovieScraper*, MovieScrapeJob::Config>& map,
+                             MovieScraper* scraper,
+                             bool isFallback) {
+            if (scraper == nullptr || !m_scraperMovieIds.contains(scraper)
+                || m_scraperMovieIds.value(scraper).str().isEmpty()) {
+                if (scraper != nullptr) {
+                    if (isFallback) {
+                        unavailableFallbacks.insert(
+                            detail, tr("%1: no movie identifier was selected").arg(scraper->meta().name));
+                        if (primaryId == QStringLiteral("images.fanarttv")) {
+                            deferredFallbackErrors.insert(detail);
+                        }
+                    } else {
+                        missingSources.insert(scraper->meta().name);
+                    }
+                }
+                return;
+            }
+            if (!map.contains(scraper)) {
+                MovieScrapeJob::Config subConfig;
+                subConfig.identifier = m_scraperMovieIds.value(scraper);
+                auto* settings = Manager::instance()->scrapers().movieScraperConfig(scraper->meta().identifier);
+                subConfig.locale = settings != nullptr ? settings->language() : scraper->meta().defaultLocale;
+                map.insert(scraper, subConfig);
+            }
+            map[scraper].details.insert(detail);
+            if (isFallback && primaryId == QStringLiteral("images.fanarttv")) {
+                fanartFallbacks.insert(detail, scraper);
+            }
+        };
+        addDetail(scraperMap, allDetails.value(detail, nullptr), false);
+        if (!fallbackId.isEmpty() && fallbackId != primaryId) {
+            auto* fallback = Manager::instance()->scrapers().movieScraper(fallbackId);
+            // Fanart.tv is handled by MovieController; collect its movie-scraper
+            // fallback now and choose between the fresh candidates in the controller.
+            addDetail(primaryId == QStringLiteral("images.fanarttv") ? scraperMap : fallbackMap, fallback, true);
         }
-        scraperMap[detailScraper].details << detail;
     }
 
     // Always collect ratings from every sub-scraper that supports them.
     // The merge logic in MovieMerger uses the rating source as key, so
     // IMDb and TMDb ratings coexist without overwriting each other.
-    for (auto it = scraperMap.begin(); it != scraperMap.end(); ++it) {
-        if (it.key()->meta().supportedDetails.contains(MovieScraperInfo::Rating)) {
-            it.value().details.insert(MovieScraperInfo::Rating);
+    if (config.details.contains(MovieScraperInfo::Rating)
+        && fallbackIds.value(MovieScraperInfo::Rating).isEmpty()) {
+        for (auto it = scraperMap.begin(); it != scraperMap.end(); ++it) {
+            if (it.key()->meta().supportedDetails.contains(MovieScraperInfo::Rating)) {
+                it.value().details.insert(MovieScraperInfo::Rating);
+            }
         }
     }
 
     CustomMovieScrapeJob::CustomScraperConfig scraperConfig;
     scraperConfig.scraperMap = std::move(scraperMap);
+    scraperConfig.fallbackMap = std::move(fallbackMap);
+    scraperConfig.fallbackDetails = std::move(fallbackDetails);
+    scraperConfig.unavailableFallbacks = std::move(unavailableFallbacks);
+    scraperConfig.deferredFallbackErrors = std::move(deferredFallbackErrors);
+    scraperConfig.fanartFallbacks = std::move(fanartFallbacks);
+    for (const auto& source : missingSources) {
+        scraperConfig.errors.append(tr("%1: no movie identifier was selected").arg(source));
+    }
 
     return new CustomMovieScrapeJob(scraperConfig, this);
 }
@@ -270,6 +307,13 @@ QVector<MovieScraper*> CustomMovieScraper::scrapersNeedSearch(const QSet<MovieSc
     const auto details = detailsToScrapers();
 
     for (const MovieScraperInfo detail : infos) {
+        const QString primary = Settings::instance()->customMovieScraper().value(detail);
+        const QString fallback = Settings::instance()->customMovieScraperFallback().value(detail);
+        if (!primary.isEmpty() && !fallback.isEmpty() && fallback != primary) {
+            if (auto* scraper = Manager::instance()->scrapers().movieScraper(fallback)) {
+                scrapeNeeded.insert(scraper);
+            }
+        }
         if (details.contains(detail)) {
             scrapeNeeded << details[detail];
         } else if (detail != MovieScraperInfo::Thumb && detail != MovieScraperInfo::Banner

@@ -311,6 +311,9 @@ void FanartTv::onLoadAllMovieDataFinished()
     reply->deleteLater();
 
     if (reply->error() != QNetworkReply::NoError) {
+        if (reply->error() != QNetworkReply::ContentNotFoundError) {
+            emit movieImagesError(movie, reply->errorString());
+        }
         emit sigMovieImagesLoaded(movie, {});
         return;
     }
