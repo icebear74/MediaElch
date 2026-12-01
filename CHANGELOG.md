@@ -23,6 +23,7 @@
     You had to select another episode again (#1896)
   - TV shows are sorted according to their sort-title (#1927)
   - Custom movie scraper can now skip scrapers without any result (#1979)
+  - The custom movie scraper supports ordered, configurable fallback sources for the initial movie search.
 - HotMovies/AdultDvdEmpire: Search works again (#1811)
 - IMDb:
   - Scraping of was completely broken; it is fixed again (#1889)

@@ -18,6 +18,7 @@ static constexpr char KEY_ALL_DATA_FILES[] = "AllDataFiles";
 static constexpr char KEY_AUTO_LOAD_STREAM_DETAILS[] = "AutoLoadStreamDetails";
 static constexpr char KEY_CHECK_FOR_UPDATES[] = "CheckForUpdates";
 static constexpr char KEY_CUSTOM_MOVIE_SCRAPER[] = "CustomMovieScraper";
+static constexpr char KEY_CUSTOM_MOVIE_SEARCH_FALLBACKS[] = "CustomMovieSearchFallbacks";
 static constexpr char KEY_CUSTOM_TV_SCRAPER_SHOW[] = "CustomTvScraperShow";
 static constexpr char KEY_CUSTOM_TV_SCRAPER_EPISODE[] = "CustomTvScraperEpisode";
 static constexpr char KEY_DONATED[] = "Donated";
@@ -319,6 +320,7 @@ void Settings::loadSettings()
             MovieScraperInfo(settings()->value("Info").toInt()), settings()->value("Scraper").toString());
     }
     settings()->endArray();
+    m_customMovieSearchFallbacks = settings()->value(KEY_CUSTOM_MOVIE_SEARCH_FALLBACKS).toStringList();
 
     // ------------------------------------------------------------------------
 
@@ -429,6 +431,8 @@ void Settings::saveSettings()
         settings()->setValue("Scraper", it.value());
     }
     settings()->endArray();
+
+    settings()->setValue(KEY_CUSTOM_MOVIE_SEARCH_FALLBACKS, m_customMovieSearchFallbacks);
 
     {
         i = 0;
@@ -948,6 +952,16 @@ const QMap<MovieScraperInfo, QString>& Settings::customMovieScraper() const
 void Settings::setCustomMovieScraper(QMap<MovieScraperInfo, QString> customMovieScraper)
 {
     m_customMovieScraper = std::move(customMovieScraper);
+}
+
+const QStringList& Settings::customMovieSearchFallbacks() const
+{
+    return m_customMovieSearchFallbacks;
+}
+
+void Settings::setCustomMovieSearchFallbacks(QStringList scrapers)
+{
+    m_customMovieSearchFallbacks = std::move(scrapers);
 }
 
 const QMap<ShowScraperInfo, QString>& Settings::customTvScraperShow() const

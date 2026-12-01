@@ -38,10 +38,11 @@ public:
     /// \return Loading was successful or not
     bool loadData(MediaCenterInterface* mediaCenterInterface, bool force = false, bool reloadFromNfo = true);
 
-    /// \brief Loads the movies info from a scraper. If ids has more than one entry, the custom movie scraper is used.
+    /// \brief Loads movie information from the selected scraper(s).
     void loadData(QHash<mediaelch::scraper::MovieScraper*, mediaelch::scraper::MovieIdentifier> ids,
         const mediaelch::Locale& locale,
-        const QSet<MovieScraperInfo>& details);
+        const QSet<MovieScraperInfo>& details,
+        bool useCustomScraper = false);
 
     ELCH_NODISCARD bool loadStreamDetailsFromFile();
 

@@ -268,6 +268,28 @@ void ScraperSettingsWidget::loadSettings()
     ui->customScraperTable->clearContents();
     ui->customScraperTable->setRowCount(0);
 
+    ui->movieSearchFallbacks->clear();
+    auto addFallback = [this](mediaelch::scraper::MovieScraper* scraper, bool checked) {
+        auto* item = new QListWidgetItem(scraper->meta().name, ui->movieSearchFallbacks);
+        item->setData(Qt::UserRole, scraper->meta().identifier);
+        item->setFlags(item->flags() | Qt::ItemIsUserCheckable | Qt::ItemIsDragEnabled);
+        item->setCheckState(checked ? Qt::Checked : Qt::Unchecked);
+    };
+    for (const QString& id : m_settings->customMovieSearchFallbacks()) {
+        auto* scraper = Manager::instance()->scrapers().movieScraper(id);
+        if (scraper != nullptr && scraper->meta().identifier != mediaelch::scraper::CustomMovieScraper::ID
+            && scraper->scraperNativelySupports().contains(MovieScraperInfo::Title)) {
+            addFallback(scraper, true);
+        }
+    }
+    for (auto* scraper : Manager::instance()->scrapers().movieScrapers()) {
+        if (scraper->meta().identifier != mediaelch::scraper::CustomMovieScraper::ID
+            && scraper->scraperNativelySupports().contains(MovieScraperInfo::Title)
+            && !m_settings->customMovieSearchFallbacks().contains(scraper->meta().identifier)) {
+            addFallback(scraper, false);
+        }
+    }
+
     for (const auto info : infos) {
         int row = ui->customScraperTable->rowCount();
         ui->customScraperTable->insertRow(row);
@@ -293,6 +315,14 @@ void ScraperSettingsWidget::onSaveSettings()
         customMovieScraper.insert(info, scraper);
     }
     m_settings->setCustomMovieScraper(customMovieScraper);
+    QStringList fallbacks;
+    for (int row = 0; row < ui->movieSearchFallbacks->count(); ++row) {
+        const auto* item = ui->movieSearchFallbacks->item(row);
+        if (item->checkState() == Qt::Checked) {
+            fallbacks.append(item->data(Qt::UserRole).toString());
+        }
+    }
+    m_settings->setCustomMovieSearchFallbacks(fallbacks);
 
     // ui->scraperSettings->saveSettings();
     ui->customTvScraperSettings->saveSettings();

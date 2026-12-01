@@ -4,6 +4,7 @@
 #include "log/Log.h"
 #include "scrapers/movie/custom/CustomMovieScrapeJob.h"
 #include "scrapers/movie/imdb/ImdbMovie.h"
+#include "scrapers/movie/omdb/OmdbMovie.h"
 #include "scrapers/movie/tmdb/TmdbMovie.h"
 #include "settings/Settings.h"
 #include "ui/scrapers/ScraperManager.h"
@@ -15,6 +16,68 @@
 
 namespace mediaelch {
 namespace scraper {
+
+CustomMovieSearchJob::CustomMovieSearchJob(QVector<Candidate> candidates, QObject* parent) :
+    MovieSearchJob(candidates.isEmpty() ? MovieSearchJob::Config{} : candidates.first().config, parent),
+    m_candidates{std::move(candidates)}
+{
+}
+
+MovieScraper* CustomMovieSearchJob::successfulScraper() const
+{
+    return m_successfulScraper;
+}
+
+void CustomMovieSearchJob::doStart()
+{
+    if (!isFinished()) {
+        startNext();
+    }
+}
+
+bool CustomMovieSearchJob::doKill()
+{
+    if (m_child != nullptr) {
+        disconnect(m_child.data(), nullptr, this, nullptr);
+        m_child = nullptr;
+    }
+    return true;
+}
+
+void CustomMovieSearchJob::startNext()
+{
+    if (m_nextCandidate >= m_candidates.size()) {
+        if (!m_errors.isEmpty()) {
+            m_lastError.message = tr("Movie search failed: %1").arg(m_errors.join(QStringLiteral("; ")));
+            setScraperError(m_lastError);
+        }
+        emitFinished();
+        return;
+    }
+
+    const Candidate& candidate = m_candidates.at(m_nextCandidate++);
+    m_child = candidate.scraper->search(candidate.config);
+    connect(m_child.data(), &MovieSearchJob::searchFinished, this, &CustomMovieSearchJob::onSearchFinished);
+    connect(m_child.data(), &MovieSearchJob::searchFinished, m_child.data(), &QObject::deleteLater);
+    m_child->start();
+}
+
+void CustomMovieSearchJob::onSearchFinished(MovieSearchJob* job)
+{
+    const Candidate& candidate = m_candidates.at(m_nextCandidate - 1);
+    m_child = nullptr;
+    if (job->hasError()) {
+        m_lastError = job->scraperError();
+        m_errors.append(QStringLiteral("%1: %2").arg(candidate.scraper->meta().name, job->errorString()));
+        qCWarning(generic) << "[CustomMovieSearch]" << m_errors.last();
+    } else if (!job->results().isEmpty()) {
+        m_results = job->results();
+        m_successfulScraper = candidate.scraper;
+        emitFinished();
+        return;
+    }
+    startNext();
+}
 
 CustomMovieScraper::CustomMovieScraper(CustomMovieScraperConfiguration& config, Settings& settings, QObject* parent) :
     MovieScraper(parent), m_settings{config}
@@ -61,10 +124,6 @@ bool CustomMovieScraper::isInitialized() const
 MovieSearchJob* CustomMovieScraper::search(MovieSearchJob::Config config)
 {
     MovieScraper* scraper = titleScraper();
-    if (scraper == nullptr) {
-        // always use TMDB just in case
-        scraper = Manager::instance()->scrapers().movieScraper(TmdbMovie::ID);
-    }
     MediaElch_Assert(scraper != nullptr);
     return scraper->search(std::move(config));
 }
@@ -140,7 +199,21 @@ void CustomMovieScraper::changeLanguage(mediaelch::Locale locale)
 
 MovieScraper* CustomMovieScraper::titleScraper()
 {
-    return scraperForInfo(MovieScraperInfo::Title);
+    MovieScraper* scraper = scraperForInfo(MovieScraperInfo::Title);
+    return scraper != nullptr ? scraper : Manager::instance()->scrapers().movieScraper(TmdbMovie::ID);
+}
+
+QString CustomMovieScraper::searchQueryForScraper(
+    const QString& scraperId, const QString& title, const ImdbId& imdbId, const TmdbId& tmdbId)
+{
+    if (scraperId == TmdbMovie::ID && tmdbId.isValid()) {
+        return tmdbId.withPrefix();
+    }
+    if ((scraperId == ImdbMovie::ID || scraperId == TmdbMovie::ID || scraperId == OmdbMovie::ID)
+        && imdbId.isValid()) {
+        return imdbId.toString();
+    }
+    return title;
 }
 
 QMap<MovieScraperInfo, MovieScraper*> CustomMovieScraper::detailsToScrapers()

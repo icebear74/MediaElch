@@ -7,10 +7,39 @@
 #include "settings/Settings.h"
 
 #include <QObject>
+#include <QPointer>
 
 
 namespace mediaelch {
 namespace scraper {
+
+class CustomMovieSearchJob : public MovieSearchJob
+{
+public:
+    struct Candidate
+    {
+        MovieScraper* scraper;
+        MovieSearchJob::Config config;
+    };
+
+    explicit CustomMovieSearchJob(QVector<Candidate> candidates, QObject* parent = nullptr);
+    MovieScraper* successfulScraper() const;
+
+protected:
+    void doStart() override;
+    bool doKill() override;
+
+private:
+    void startNext();
+    void onSearchFinished(MovieSearchJob* job);
+
+    QVector<Candidate> m_candidates;
+    int m_nextCandidate = 0;
+    MovieScraper* m_successfulScraper = nullptr;
+    QPointer<MovieSearchJob> m_child;
+    ScraperError m_lastError;
+    QStringList m_errors;
+};
 
 class CustomMovieScraper : public MovieScraper
 {
@@ -43,6 +72,8 @@ public:
     QMap<MovieScraperInfo, MovieScraper*> detailsToScrapers();
     // TODO: Maybe use some custom loadMovie() function? This seems hacky.
     QVector<MovieScraper*> scrapersNeedSearch(const QSet<MovieScraperInfo>& infos);
+    static QString searchQueryForScraper(
+        const QString& scraperId, const QString& title, const ImdbId& imdbId, const TmdbId& tmdbId);
 
 private:
     ImageProvider* imageProviderForInfo(int info);

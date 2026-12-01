@@ -18,7 +18,8 @@ StubMovieScraper::StubMovieScraper(const QString& id, QObject* parent) : MovieSc
 mediaelch::scraper::MovieSearchJob* StubMovieScraper::search(mediaelch::scraper::MovieSearchJob::Config config)
 {
     using namespace mediaelch::scraper;
-    return new StubMovieSearchJob(std::move(config), this);
+    searchConfigs.append(config);
+    return new StubMovieSearchJob(std::move(config), searchResults, searchError, this);
 }
 
 mediaelch::scraper::MovieScrapeJob* StubMovieScraper::loadMovie(mediaelch::scraper::MovieScrapeJob::Config config)
@@ -42,6 +43,9 @@ void StubMovieScrapeJob::doStart()
 
 void StubMovieSearchJob::doStart()
 {
+    if (m_error.hasError()) {
+        setScraperError(m_error);
+    }
     emitFinished();
 }
 

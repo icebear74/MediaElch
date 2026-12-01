@@ -119,6 +119,7 @@ public:
     QVector<MediaStatusColumn> mediaStatusColumns() const;
     bool dontShowDeleteImageConfirm() const;
     const QMap<MovieScraperInfo, QString>& customMovieScraper() const;
+    const QStringList& customMovieSearchFallbacks() const;
     const QMap<ShowScraperInfo, QString>& customTvScraperShow() const;
     const QMap<EpisodeScraperInfo, QString>& customTvScraperEpisode() const;
     int currentMovieScraper() const;
@@ -180,6 +181,7 @@ public:
     void setSeasonOrder(SeasonOrder order);
     void setDontShowDeleteImageConfirm(bool show);
     void setCustomMovieScraper(QMap<MovieScraperInfo, QString> customMovieScraper);
+    void setCustomMovieSearchFallbacks(QStringList scrapers);
     void setCustomTvScraperShow(QMap<ShowScraperInfo, QString> customTvScraper);
     void setCustomTvScraperEpisode(QMap<EpisodeScraperInfo, QString> customTvScraper);
     void setCurrentTvShowScraper(const QString& current);
@@ -236,6 +238,7 @@ private:
     SeasonOrder m_seasonOrder = SeasonOrder::Aired;
     bool m_dontShowDeleteImageConfirm = false;
     QMap<MovieScraperInfo, QString> m_customMovieScraper;
+    QStringList m_customMovieSearchFallbacks;
     QMap<ShowScraperInfo, QString> m_customTvScraperShow;
     QMap<EpisodeScraperInfo, QString> m_customTvScraperEpisode;
     int m_currentMovieScraper = 0;

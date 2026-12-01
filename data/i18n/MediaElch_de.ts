@@ -4576,6 +4576,10 @@ Operation abgebrochen.</translation>
 <context>
     <name>MovieMultiScrapeDialog</name>
     <message>
+        <source>No movie scrapers are configured for the selected details.</source>
+        <translation>Für die ausgewählten Details sind keine Film-Scraper konfiguriert.</translation>
+    </message>
+    <message>
         <location filename="../../src/ui/movies/MovieMultiScrapeDialog.ui" line="+23"/>
         <source>Movie Multi Scrape</source>
         <translation>Multi-Film Scraper</translation>
@@ -4883,6 +4887,30 @@ Operation abgebrochen.</translation>
 </context>
 <context>
     <name>MovieSearchWidget</name>
+    <message>
+        <source>No movie search scraper is configured.</source>
+        <translation>Es ist kein Scraper für die Filmsuche konfiguriert.</translation>
+    </message>
+    <message>
+        <source>These sources cannot search the supplied ID: %1</source>
+        <translation>Diese Quellen können nicht nach der angegebenen ID suchen: %1</translation>
+    </message>
+    <message>
+        <source>No results. These sources cannot search the supplied ID: %1</source>
+        <translation>Keine Ergebnisse. Diese Quellen können nicht nach der angegebenen ID suchen: %1</translation>
+    </message>
+    <message>
+        <source> (source: %1)</source>
+        <translation> (Quelle: %1)</translation>
+    </message>
+    <message>
+        <source>No title scraper is configured.</source>
+        <translation>Es ist kein Scraper für den Titel konfiguriert.</translation>
+    </message>
+    <message>
+        <source>Select a search result before loading movie information.</source>
+        <translation>Wähle ein Suchergebnis aus, bevor du Filminformationen lädst.</translation>
+    </message>
     <message>
         <location filename="../../src/ui/movies/MovieSearchWidget.ui" line="+31"/>
         <source>Scraper</source>
@@ -7412,6 +7440,10 @@ Operation abgebrochen.</translation>
 </context>
 <context>
     <name>ScraperSettingsWidget</name>
+    <message>
+        <source>Initial search fallbacks (tried in order after the title scraper; drag to reorder):</source>
+        <translation>Ersatzquellen für die erste Suche (werden nach dem Titel-Scraper der Reihe nach versucht; zum Sortieren ziehen):</translation>
+    </message>
     <message>
         <location filename="../../src/ui/settings/ScraperSettingsWidget.ui" line="+74"/>
         <source>Scraper</source>
@@ -10485,6 +10517,13 @@ automatisch nach dem Laden</translation>
     <message>
         <source>Type to filter the list. Use the arrow keys to select an item, Enter to open it, or Escape to close.</source>
         <translation>Gib Text ein, um die Liste zu filtern. Wähle mit den Pfeiltasten einen Eintrag aus, öffne ihn mit der Eingabetaste oder schließe die Suche mit Escape.</translation>
+    </message>
+</context>
+<context>
+    <name>mediaelch::scraper::MovieSearchJob</name>
+    <message>
+        <source>Movie search failed: %1</source>
+        <translation>Filmsuche fehlgeschlagen: %1</translation>
     </message>
 </context>
 </TS>

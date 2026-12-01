@@ -29,6 +29,9 @@ public:
 
 public:
     Movie stub_movie;
+    QVector<mediaelch::scraper::MovieSearchJob::Result> searchResults;
+    mediaelch::ScraperError searchError;
+    QVector<mediaelch::scraper::MovieSearchJob::Config> searchConfigs;
 
 private:
     ScraperMeta m_meta;
@@ -52,9 +55,17 @@ class StubMovieSearchJob : public mediaelch::scraper::MovieSearchJob
     Q_OBJECT
 
 public:
-    explicit StubMovieSearchJob(Config config, QObject* parent = nullptr) : MovieSearchJob(std::move(config), parent) {}
+    explicit StubMovieSearchJob(
+        Config config, QVector<Result> results, mediaelch::ScraperError error, QObject* parent = nullptr) :
+        MovieSearchJob(std::move(config), parent), m_error{std::move(error)}
+    {
+        m_results = std::move(results);
+    }
     ~StubMovieSearchJob() override = default;
     void doStart() override;
+
+private:
+    mediaelch::ScraperError m_error;
 };
 
 } // namespace test

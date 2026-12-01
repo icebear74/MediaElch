@@ -153,7 +153,8 @@ bool MovieController::loadData(MediaCenterInterface* mediaCenterInterface, bool 
 
 void MovieController::loadData(QHash<mediaelch::scraper::MovieScraper*, mediaelch::scraper::MovieIdentifier> ids,
     const mediaelch::Locale& locale,
-    const QSet<MovieScraperInfo>& details)
+    const QSet<MovieScraperInfo>& details,
+    bool useCustomScraper)
 {
     using namespace mediaelch::scraper;
     if (ids.isEmpty()) {
@@ -170,7 +171,7 @@ void MovieController::loadData(QHash<mediaelch::scraper::MovieScraper*, mediaelc
     MovieScraper* scraper = nullptr;
     MovieScrapeJob* scrapeJob = nullptr;
 
-    if (ids.size() > 1) {
+    if (useCustomScraper || ids.size() > 1) {
         // Requires custom movie scraper
         // TODO: Maybe use some custom loadMovie() function? This seems hacky.
         //       There could be only a single scraper being used.

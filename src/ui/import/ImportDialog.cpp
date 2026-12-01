@@ -273,12 +273,8 @@ void ImportDialog::onMovieChosen()
 {
     using namespace mediaelch::scraper;
 
-    MovieIdentifier id(ui->movieSearchWidget->scraperMovieId());
     QSet<MovieScraperInfo> infosToLoad = ui->movieSearchWidget->infosToLoad();
-    if (ui->movieSearchWidget->scraperId() == CustomMovieScraper::ID) {
-        // TODO ANDRE: ids = ui->movieSearchWidget->customScraperIds();
-        infosToLoad = Settings::instance()->scraperInfos<MovieScraperInfo>(CustomMovieScraper::ID);
-    }
+    const bool isCustom = ui->movieSearchWidget->scraperId() == CustomMovieScraper::ID;
 
     if (m_movie != nullptr) {
         m_movie->deleteLater();
@@ -292,16 +288,18 @@ void ImportDialog::onMovieChosen()
 
     m_movie = new Movie(files());
 
-    MovieScraper* scraper = Manager::instance()->scrapers().movieScraper(ui->movieSearchWidget->scraperId());
-    MediaElch_Assert(scraper != nullptr);
-    QHash<MovieScraper*, MovieIdentifier> ids{{scraper, id}};
-    m_movie->controller()->loadData(ids, ui->movieSearchWidget->scraperLocale(), infosToLoad);
-
     connect(m_movie->controller(),
         &MovieController::sigInfoLoadDone,
         this,
         &ImportDialog::onMovieLoadDone,
         Qt::UniqueConnection);
+    QHash<MovieScraper*, MovieIdentifier> ids = ui->movieSearchWidget->customScraperIds();
+    if (!isCustom) {
+        MovieScraper* scraper = Manager::instance()->scrapers().movieScraper(ui->movieSearchWidget->scraperId());
+        MediaElch_Assert(scraper != nullptr);
+        ids = {{scraper, MovieIdentifier(ui->movieSearchWidget->scraperMovieId())}};
+    }
+    m_movie->controller()->loadData(ids, ui->movieSearchWidget->scraperLocale(), infosToLoad, isCustom);
 }
 
 void ImportDialog::onConcertChosen()

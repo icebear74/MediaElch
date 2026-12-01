@@ -2,11 +2,16 @@
 
 #include "scrapers/movie/custom/CustomMovieScrapeJob.h"
 #include "scrapers/movie/custom/CustomMovieScraper.h"
+#include "scrapers/movie/imdb/ImdbMovie.h"
+#include "scrapers/movie/omdb/OmdbMovie.h"
+#include "scrapers/movie/tmdb/TmdbMovie.h"
 #include "settings/Settings.h"
 
 #include "test/helpers/scraper_helpers.h"
 #include "test/unit/scrapers/custom_movie_scraper/StubMovieScraper.h"
 
+#include <QCoreApplication>
+#include <QEventLoop>
 #include <memory>
 #include <vector>
 
@@ -93,5 +98,104 @@ TEST_CASE("CustomMovieScraper scrapes correct movie details", "[CustomMovieScrap
 
         CHECK(movie.title().isEmpty());
         CHECK(movie.overview().isEmpty());
+    }
+}
+
+TEST_CASE("Custom movie searches use IDs only with compatible scrapers", "[CustomMovieScraper][search]")
+{
+    const ImdbId imdb("tt0322259");
+    const TmdbId tmdb("584");
+    const QString title = "2 Fast 2 Furious";
+
+    CHECK(CustomMovieScraper::searchQueryForScraper(ImdbMovie::ID, title, imdb, tmdb) == imdb.toString());
+    CHECK(CustomMovieScraper::searchQueryForScraper(OmdbMovie::ID, title, imdb, tmdb) == imdb.toString());
+    CHECK(CustomMovieScraper::searchQueryForScraper(TmdbMovie::ID, title, imdb, tmdb) == tmdb.withPrefix());
+    CHECK(CustomMovieScraper::searchQueryForScraper(TmdbMovie::ID, title, imdb, TmdbId::NoId) == imdb.toString());
+    CHECK(CustomMovieScraper::searchQueryForScraper("videobuster", title, imdb, tmdb) == title);
+    CHECK(CustomMovieScraper::searchQueryForScraper(ImdbMovie::ID, title, ImdbId::NoId, tmdb) == title);
+}
+
+TEST_CASE("Custom movie search tries fallback sources in order", "[CustomMovieScraper][search]")
+{
+    auto setup = setupCustomMovieScraperStubs(3);
+    auto* first = setup.scrapers[0].get();
+    auto* second = setup.scrapers[1].get();
+    auto* third = setup.scrapers[2].get();
+
+    MovieSearchJob::Config firstConfig;
+    firstConfig.query = "first query";
+    MovieSearchJob::Config secondConfig;
+    secondConfig.query = "second query";
+    MovieSearchJob::Config thirdConfig;
+    thirdConfig.query = "third query";
+
+    SECTION("continues after errors and empty results")
+    {
+        first->searchError = {mediaelch::ScraperError::Type::NetworkError, "network failure", {}};
+        third->searchResults.append({"Found movie", {}, MovieIdentifier("third-id")});
+        CustomMovieSearchJob job({{first, firstConfig}, {second, secondConfig}, {third, thirdConfig}});
+        QEventLoop loop;
+        QObject::connect(&job, &MovieSearchJob::searchFinished, &loop, &QEventLoop::quit);
+        job.start();
+        loop.exec();
+
+        REQUIRE_FALSE(job.hasError());
+        REQUIRE(job.results().size() == 1);
+        CHECK(job.results().first().identifier.str() == "third-id");
+        CHECK(job.successfulScraper() == third);
+        REQUIRE(first->searchConfigs.size() == 1);
+        REQUIRE(second->searchConfigs.size() == 1);
+        REQUIRE(third->searchConfigs.size() == 1);
+        CHECK(second->searchConfigs.first().query == "second query");
+    }
+
+    SECTION("stops at the first successful result")
+    {
+        second->searchResults.append({"Found movie", {}, MovieIdentifier("second-id")});
+        CustomMovieSearchJob job({{first, firstConfig}, {second, secondConfig}, {third, thirdConfig}});
+        QEventLoop loop;
+        QObject::connect(&job, &MovieSearchJob::searchFinished, &loop, &QEventLoop::quit);
+        job.start();
+        loop.exec();
+
+        CHECK(job.successfulScraper() == second);
+        CHECK(third->searchConfigs.isEmpty());
+    }
+
+    SECTION("reports errors if no source succeeds")
+    {
+        first->searchError = {mediaelch::ScraperError::Type::NetworkError, "network failure", {}};
+        CustomMovieSearchJob job({{first, firstConfig}, {second, secondConfig}});
+        QEventLoop loop;
+        QObject::connect(&job, &MovieSearchJob::searchFinished, &loop, &QEventLoop::quit);
+        job.start();
+        loop.exec();
+
+        CHECK(job.hasError());
+        CHECK(job.scraperError().message.contains("network failure"));
+        CHECK(job.successfulScraper() == nullptr);
+    }
+
+    SECTION("reports no results when all sources return empty")
+    {
+        CustomMovieSearchJob job({{first, firstConfig}, {second, secondConfig}});
+        QEventLoop loop;
+        QObject::connect(&job, &MovieSearchJob::searchFinished, &loop, &QEventLoop::quit);
+        job.start();
+        loop.exec();
+
+        CHECK_FALSE(job.hasError());
+        CHECK(job.results().isEmpty());
+        CHECK(job.successfulScraper() == nullptr);
+    }
+
+    SECTION("cancelled searches do not start a source")
+    {
+        CustomMovieSearchJob job({{first, firstConfig}});
+        job.start();
+        REQUIRE(job.kill());
+        QCoreApplication::processEvents();
+        CHECK(job.wasKilled());
+        CHECK(first->searchConfigs.isEmpty());
     }
 }

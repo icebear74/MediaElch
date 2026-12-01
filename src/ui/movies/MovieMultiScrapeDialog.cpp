@@ -356,13 +356,13 @@ void MovieMultiScrapeDialog::startNextCustomScraperSearch()
     QVector<MovieScraper*> scrapersLeft = remainingScrapersForCustomScraperSearch();
 
     if (scrapersLeft.isEmpty()) {
-        // TODO: loadData expects there to be at least 2 entries for the custom movie scraper.
-        //       This hack should not be necessary!
-        if (m_currentIds.size() == 1) {
-            m_currentIds.insert(nullptr, MovieIdentifier(""));
+        if (m_currentIds.isEmpty()) {
+            showError(tr("No movie scrapers are configured for the selected details."));
+            scrapeNext();
+            return;
         }
         // We have everything we need => start scraping.
-        m_currentMovie->controller()->loadData(m_currentIds, m_currentLanguage, m_infosToLoad);
+        m_currentMovie->controller()->loadData(m_currentIds, m_currentLanguage, m_infosToLoad, true);
 
     } else {
         // TODO: Can we deduplicate this as well?
@@ -371,20 +371,13 @@ void MovieMultiScrapeDialog::startNextCustomScraperSearch()
 
         mediaelch::scraper::MovieSearchJob::Config config;
         config.includeAdult = Settings::instance()->showAdultScrapers();
-        config.locale = nextScraper->meta().defaultLocale;
+        auto* scraperSettings = Manager::instance()->scrapers().movieScraperConfig(nextScraper->meta().identifier);
+        config.locale = scraperSettings != nullptr ? scraperSettings->language() : nextScraper->meta().defaultLocale;
 
-        const bool isTmdbScraper = (m_currentScraper->meta().identifier == TmdbMovie::ID);
-        const bool isImdbScraper = (m_currentScraper->meta().identifier == ImdbMovie::ID);
-
-        if ((isTmdbScraper || isImdbScraper) && m_currentMovie->imdbId().isValid()) {
-            config.query = m_currentMovie->imdbId().toString();
-
-        } else if (isTmdbScraper && m_currentMovie->tmdbId().isValid()) {
-            config.query = m_currentMovie->tmdbId().withPrefix();
-
-        } else {
-            config.query = m_currentMovie->title().replace('.', ' ');
-        }
+        config.query = CustomMovieScraper::searchQueryForScraper(nextScraper->meta().identifier,
+            m_currentMovie->title().replace('.', ' '),
+            m_currentMovie->imdbId(),
+            m_currentMovie->tmdbId());
 
         MovieSearchJob* nextSearchJob = nextScraper->search(config);
         MediaElch_Expects(nextSearchJob != nullptr);
