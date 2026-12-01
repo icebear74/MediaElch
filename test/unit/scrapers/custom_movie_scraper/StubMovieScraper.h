@@ -31,6 +31,8 @@ public:
     Movie stub_movie;
     QVector<mediaelch::scraper::MovieSearchJob::Result> searchResults;
     mediaelch::ScraperError searchError;
+    mediaelch::ScraperError scrapeError;
+    QSet<MovieScraperInfo> partialScrapeDetails;
     QVector<mediaelch::scraper::MovieSearchJob::Config> searchConfigs;
 
 private:
@@ -43,9 +45,21 @@ class StubMovieScrapeJob : public mediaelch::scraper::MovieScrapeJob
     Q_OBJECT
 
 public:
-    explicit StubMovieScrapeJob(Config config, Movie& stubMovie, QObject* parent = nullptr);
+    explicit StubMovieScrapeJob(Config config,
+        Movie& stubMovie,
+        mediaelch::ScraperError error,
+        QSet<MovieScraperInfo> partialDetails,
+        QObject* parent = nullptr);
     ~StubMovieScrapeJob() override = default;
     void doStart() override;
+    QSet<MovieScraperInfo> successfulDetails() const override
+    {
+        return hasError() ? m_partialDetails : MovieScrapeJob::successfulDetails();
+    }
+
+private:
+    mediaelch::ScraperError m_error;
+    QSet<MovieScraperInfo> m_partialDetails;
 };
 
 

@@ -1,6 +1,7 @@
 #include "scrapers/movie/custom/CustomMovieScrapeJob.h"
 
 #include "data/movie/Movie.h"
+#include "log/Log.h"
 #include "scrapers/movie/MovieMerger.h"
 #include "scrapers/movie/MovieScraper.h"
 #include "settings/Settings.h"
@@ -41,17 +42,28 @@ void CustomMovieScrapeJob::doStart()
         MovieScrapeJob* job = i.key()->loadMovie(i.value());
         connect(job, &MovieScrapeJob::loadFinished, this, &CustomMovieScrapeJob::onScraperFinished);
         m_jobs.push_back(job);
+        m_jobNames.insert(job, i.key()->meta().name);
         job->start();
     }
 }
 
 void CustomMovieScrapeJob::onScraperFinished(MovieScrapeJob* scrapeJob)
 {
-    copyDetailsToMovie(*m_movie,
-        scrapeJob->movie(),
-        scrapeJob->config().details,
-        Settings::instance()->usePlotForOutline(),
-        Settings::instance()->ignoreDuplicateOriginalTitle());
+    const QString name = m_jobNames.take(scrapeJob);
+    if (scrapeJob->hasError()) {
+        const QString message = QStringLiteral("%1: %2").arg(name, scrapeJob->errorString());
+        qCWarning(generic) << "[CustomMovieScrape]" << message << scrapeJob->errorText();
+        m_errors.append(message);
+    }
+    const auto successfulDetails = scrapeJob->successfulDetails();
+    if (!successfulDetails.isEmpty()) {
+        copyDetailsToMovie(*m_movie,
+            scrapeJob->movie(),
+            successfulDetails,
+            Settings::instance()->usePlotForOutline(),
+            Settings::instance()->ignoreDuplicateOriginalTitle());
+        m_successfulDetails.unite(successfulDetails);
+    }
     scrapeJob->deleteLater();
 
     const bool isRemoved = m_jobs.removeOne(scrapeJob);
@@ -59,6 +71,12 @@ void CustomMovieScrapeJob::onScraperFinished(MovieScrapeJob* scrapeJob)
     MediaElch_Assert(isRemoved);
 
     if (m_jobs.isEmpty()) {
+        if (!m_errors.isEmpty()) {
+            ScraperError error;
+            error.error = ScraperError::Type::ApiError;
+            error.message = tr("Some movie details could not be loaded: %1").arg(m_errors.join(QStringLiteral("; ")));
+            setScraperError(error);
+        }
         emitFinished();
     }
 }

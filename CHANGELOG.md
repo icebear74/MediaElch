@@ -26,6 +26,7 @@
   - The custom movie scraper supports ordered, configurable fallback sources for the initial movie search.
   - After selecting a movie, the custom scraper reuses known IMDb and TMDB IDs for compatible detail sources
     instead of requiring a redundant search.
+  - Movie scraper errors are reported instead of silently overwriting existing details with empty results.
   - Movie searches remove trailing bracketed metadata and highlight results within two years of a bracketed release year.
     Automatic multi-scraping prefers such matches without filtering out other results.
 - HotMovies/AdultDvdEmpire: Search works again (#1811)

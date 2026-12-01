@@ -3,6 +3,7 @@
 #include "data/tv_show/TvShow.h"
 #include "data/tv_show/TvShowEpisode.h"
 #include "scrapers/ScraperUtils.h"
+#include "scrapers/imdb/ImdbJsonParser.h"
 #include "scrapers/movie/MovieSearchJob.h"
 #include "scrapers/tv_show/ShowMerger.h"
 #include "scrapers/tv_show/empty/EmptyTvScraper.h"
@@ -10,6 +11,23 @@
 #include "ui/tv_show/TvShowCommonWidgets.h"
 
 using namespace mediaelch;
+
+TEST_CASE("IMDb reference data tolerates script attribute variations", "[scrapers][imdb]")
+{
+    const QString json = R"({"props":{"pageProps":{"mainColumnData":{"id":"tt0322259","titleText":{"text":"2 Fast 2 Furious"}}}}})";
+    const auto parse = [&json](const QString& tag) {
+        return scraper::ImdbJsonParser::parseFromReferencePage(
+            tag + json + QStringLiteral("</script>"), Locale::English);
+    };
+    const auto usual = parse(QStringLiteral("<script id=\"__NEXT_DATA__\" type=\"application/json\">"));
+    const auto reordered = parse(QStringLiteral("<script type='application/json' id='__NEXT_DATA__'>"));
+    REQUIRE(usual.title.hasValue());
+    REQUIRE(reordered.title.hasValue());
+    CHECK(usual.title.value == "2 Fast 2 Furious");
+    CHECK(reordered.title.value == usual.title.value);
+    CHECK(reordered.imdbId == ImdbId("tt0322259"));
+    CHECK_FALSE(parse(QStringLiteral("<script data-id=\"__NEXT_DATA__\">")).title.hasValue());
+}
 
 TEST_CASE("Movie search removes trailing metadata and retains release year", "[scrapers][movie][search]")
 {

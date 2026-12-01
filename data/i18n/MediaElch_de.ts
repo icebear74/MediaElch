@@ -10538,4 +10538,18 @@ automatisch nach dem Laden</translation>
         <translation>Filmsuche fehlgeschlagen: %1</translation>
     </message>
 </context>
+<context>
+    <name>mediaelch::scraper::CustomMovieScrapeJob</name>
+    <message>
+        <source>Some movie details could not be loaded: %1</source>
+        <translation>Einige Filmdetails konnten nicht geladen werden: %1</translation>
+    </message>
+</context>
+<context>
+    <name>mediaelch::scraper::ImdbMovieScrapeJob</name>
+    <message>
+        <source>IMDb returned no usable movie details for %1.</source>
+        <translation>IMDb hat keine verwertbaren Filmdetails für %1 zurückgegeben.</translation>
+    </message>
+</context>
 </TS>

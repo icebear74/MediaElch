@@ -2,6 +2,7 @@
 
 #include "scrapers/movie/custom/CustomMovieScrapeJob.h"
 #include "scrapers/movie/custom/CustomMovieScraper.h"
+#include "scrapers/movie/MovieMerger.h"
 #include "scrapers/movie/imdb/ImdbMovie.h"
 #include "scrapers/movie/omdb/OmdbMovie.h"
 #include "scrapers/movie/tmdb/TmdbMovie.h"
@@ -98,6 +99,46 @@ TEST_CASE("CustomMovieScraper scrapes correct movie details", "[CustomMovieScrap
 
         CHECK(movie.title().isEmpty());
         CHECK(movie.overview().isEmpty());
+    }
+
+    SECTION("reports failed sources while keeping successful details")
+    {
+        auto setup = setupCustomMovieScraperStubs(2);
+        setup.mainConfig.scraperMap[setup.scrapers[0].get()].details = {MovieScraperInfo::Title};
+        setup.mainConfig.scraperMap[setup.scrapers[1].get()].details = {MovieScraperInfo::Overview};
+        setup.scrapers[0]->scrapeError = {mediaelch::ScraperError::Type::NetworkError, "connection failed", {}};
+
+        auto job = makeScrapeJob(setup.mainConfig);
+        test::scrapeMovieScraperSync(job.get(), true);
+        CHECK(job->hasError());
+        CHECK(job->errorString().contains("stub-scraper-0"));
+        CHECK(job->errorString().contains("connection failed"));
+        CHECK(job->movie().title().isEmpty());
+        CHECK(job->movie().overview() == "overview-1");
+        CHECK_FALSE(job->successfulDetails().contains(MovieScraperInfo::Title));
+        CHECK(job->successfulDetails().contains(MovieScraperInfo::Overview));
+
+        Movie existing;
+        existing.setTitle("Existing title");
+        mediaelch::scraper::copyDetailsToMovie(existing, job->movie(), job->successfulDetails(), false, false);
+        CHECK(existing.title() == "Existing title");
+        CHECK(existing.overview() == "overview-1");
+    }
+
+    SECTION("preserves successful fields when a source partially fails")
+    {
+        auto setup = setupCustomMovieScraperStubs(1);
+        setup.mainConfig.scraperMap[setup.scrapers[0].get()].details = {
+            MovieScraperInfo::Title, MovieScraperInfo::Overview};
+        setup.scrapers[0]->scrapeError = {mediaelch::ScraperError::Type::NetworkError, "plot failed", {}};
+        setup.scrapers[0]->partialScrapeDetails = {MovieScraperInfo::Title};
+
+        auto job = makeScrapeJob(setup.mainConfig);
+        test::scrapeMovieScraperSync(job.get(), true);
+        CHECK(job->hasError());
+        CHECK(job->movie().title() == "name-0");
+        CHECK(job->successfulDetails().contains(MovieScraperInfo::Title));
+        CHECK_FALSE(job->successfulDetails().contains(MovieScraperInfo::Overview));
     }
 }
 

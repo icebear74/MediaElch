@@ -28,6 +28,7 @@ public:
     ~CustomMovieScrapeJob() override = default;
 
     void doStart() override;
+    QSet<MovieScraperInfo> successfulDetails() const override { return m_successfulDetails; }
 
 private slots:
     /// \brief   Signal handler when a sub-scraper is finished.
@@ -39,6 +40,9 @@ private slots:
 private:
     CustomScraperConfig m_customScraperConfig;
     QVector<MovieScrapeJob*> m_jobs;
+    QHash<MovieScrapeJob*, QString> m_jobNames;
+    QSet<MovieScraperInfo> m_successfulDetails;
+    QStringList m_errors;
 };
 
 } // namespace scraper

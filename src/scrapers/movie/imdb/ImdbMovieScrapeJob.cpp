@@ -40,7 +40,15 @@ void ImdbMovieScrapeJob::doStart()
             return;
         }
 
-        parseAndAssignInfos(html);
+        if (!parseAndAssignInfos(html)) {
+            ScraperError parseError;
+            parseError.error = ScraperError::Type::ApiError;
+            parseError.message = tr("IMDb returned no usable movie details for %1.").arg(m_imdbId.toString());
+            setScraperError(parseError);
+            emitFinished();
+            return;
+        }
+        m_successfulDetails = config().details;
 
         // How many pages do we have to download? Count them. Initial value '1' is the reference page itself.
         m_itemsLeftToDownloads = 1;
@@ -70,6 +78,7 @@ void ImdbMovieScrapeJob::loadTags()
             parseAndAssignTags(html);
 
         } else {
+            m_successfulDetails.remove(MovieScraperInfo::Tags);
             setScraperError(error);
         }
         decreaseDownloadCount();
@@ -84,6 +93,7 @@ void ImdbMovieScrapeJob::loadPlotSummary()
             parseAndAssignOverviewFromPlotSummaryPage(html);
 
         } else {
+            m_successfulDetails.remove(MovieScraperInfo::Overview);
             setScraperError(error);
         }
         decreaseDownloadCount();
@@ -91,9 +101,13 @@ void ImdbMovieScrapeJob::loadPlotSummary()
     m_api.loadTitle(config().locale, m_imdbId, ImdbApi::PageKind::PlotSummary, cb);
 }
 
-void ImdbMovieScrapeJob::parseAndAssignInfos(const QString& html)
+bool ImdbMovieScrapeJob::parseAndAssignInfos(const QString& html)
 {
     ImdbData data = ImdbJsonParser::parseFromReferencePage(html, config().locale);
+    if ((data.imdbId.isValid() && data.imdbId != m_imdbId) || !data.title.hasValue()
+        || data.title.value.isEmpty()) {
+        return false;
+    }
 
     if (data.imdbId.isValid()) {
         m_movie->setImdbId(data.imdbId);
@@ -155,6 +169,7 @@ void ImdbMovieScrapeJob::parseAndAssignInfos(const QString& html)
     for (const QString& keyword : data.keywords) {
         m_movie->addTag(keyword);
     }
+    return true;
 }
 
 void ImdbMovieScrapeJob::parseAndAssignTags(const QString& html)

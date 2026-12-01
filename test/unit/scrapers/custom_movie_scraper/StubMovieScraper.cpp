@@ -25,11 +25,14 @@ mediaelch::scraper::MovieSearchJob* StubMovieScraper::search(mediaelch::scraper:
 mediaelch::scraper::MovieScrapeJob* StubMovieScraper::loadMovie(mediaelch::scraper::MovieScrapeJob::Config config)
 {
     using namespace mediaelch::scraper;
-    return new StubMovieScrapeJob(std::move(config), stub_movie, this);
+    return new StubMovieScrapeJob(std::move(config), stub_movie, scrapeError, partialScrapeDetails, this);
 }
 
-StubMovieScrapeJob::StubMovieScrapeJob(Config config, Movie& stubMovie, QObject* parent) :
-    mediaelch::scraper::MovieScrapeJob(std::move(config), parent)
+StubMovieScrapeJob::StubMovieScrapeJob(
+    Config config, Movie& stubMovie, mediaelch::ScraperError error, QSet<MovieScraperInfo> partialDetails, QObject* parent) :
+    mediaelch::scraper::MovieScrapeJob(std::move(config), parent),
+    m_error{std::move(error)},
+    m_partialDetails{std::move(partialDetails)}
 {
     mediaelch::scraper::copyDetailsToMovie(
         movie(), stubMovie, mediaelch::scraper::allMovieScraperInfos(), false, false);
@@ -38,6 +41,9 @@ StubMovieScrapeJob::StubMovieScrapeJob(Config config, Movie& stubMovie, QObject*
 
 void StubMovieScrapeJob::doStart()
 {
+    if (m_error.hasError()) {
+        setScraperError(m_error);
+    }
     emitFinished();
 }
 

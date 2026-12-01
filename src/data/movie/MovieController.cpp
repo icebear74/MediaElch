@@ -231,11 +231,14 @@ void MovieController::loadData(QHash<mediaelch::scraper::MovieScraper*, mediaelc
 
     connect(scrapeJob, &MovieScrapeJob::loadFinished, this, [this, scraper](MovieScrapeJob* job) { //
         job->deleteLater();
-        copyDetailsToMovie(*m_movie,
-            job->movie(),
-            job->config().details,
-            Settings::instance()->usePlotForOutline(),
-            Settings::instance()->ignoreDuplicateOriginalTitle());
+        const auto loadedDetails = job->successfulDetails();
+        if (!loadedDetails.isEmpty()) {
+            copyDetailsToMovie(*m_movie,
+                job->movie(),
+                loadedDetails,
+                Settings::instance()->usePlotForOutline(),
+                Settings::instance()->ignoreDuplicateOriginalTitle());
+        }
         scraperLoadDone(scraper, job);
     });
     scrapeJob->start();

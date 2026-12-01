@@ -17,12 +17,13 @@ public:
     ImdbMovieScrapeJob(ImdbApi& api, Config _config, bool loadAllTags, QObject* parent = nullptr);
     ~ImdbMovieScrapeJob() override = default;
     void doStart() override;
+    QSet<MovieScraperInfo> successfulDetails() const override { return m_successfulDetails; }
 
 private:
     void loadTags();
     void loadPlotSummary();
 
-    void parseAndAssignInfos(const QString& html);
+    bool parseAndAssignInfos(const QString& html);
     void parseAndAssignTags(const QString& html);
     void parseAndAssignOverviewFromPlotSummaryPage(const QString& html);
 
@@ -37,6 +38,7 @@ private: // config
 
 private: // initialized during scraping
     int m_itemsLeftToDownloads = 0;
+    QSet<MovieScraperInfo> m_successfulDetails;
 };
 
 } // namespace scraper
