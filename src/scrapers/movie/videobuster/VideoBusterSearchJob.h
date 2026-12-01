@@ -16,9 +16,7 @@ public:
     ~VideoBusterSearchJob() override = default;
 
     void doStart() override;
-
-private:
-    void parseSearch(const QString& html);
+    static QVector<MovieSearchJob::Result> parseSearchResults(const QString& html);
 
 private:
     VideoBusterApi& m_api;

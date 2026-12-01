@@ -34,6 +34,19 @@ void TmdbMovieScrapeJob::doStart()
             [this](QJsonDocument json, ScraperError error) {
                 if (!error.hasError()) {
                     parseAndAssignInfos(json);
+                    markSuccessfulDetails({MovieScraperInfo::Title,
+                        MovieScraperInfo::Tagline,
+                        MovieScraperInfo::Rating,
+                        MovieScraperInfo::Released,
+                        MovieScraperInfo::Runtime,
+                        MovieScraperInfo::Overview,
+                        MovieScraperInfo::Outline,
+                        MovieScraperInfo::Genres,
+                        MovieScraperInfo::Studios,
+                        MovieScraperInfo::Countries,
+                        MovieScraperInfo::Director,
+                        MovieScraperInfo::Writer,
+                        MovieScraperInfo::Set});
 
                     // if the movie is part of a collection then download the collection data
                     // and delay the call to removeFromLoadsLeft(ScraperData::Infos)
@@ -59,6 +72,8 @@ void TmdbMovieScrapeJob::doStart()
             [this](QJsonDocument json, ScraperError error) {
                 if (!error.hasError()) {
                     parseAndAssignInfos(json);
+                    markSuccessfulDetails(
+                        {MovieScraperInfo::Actors, MovieScraperInfo::Director, MovieScraperInfo::Writer});
                 } else {
                     setScraperError(error);
                 }
@@ -74,6 +89,7 @@ void TmdbMovieScrapeJob::doStart()
             [this](QJsonDocument json, ScraperError error) {
                 if (!error.hasError()) {
                     parseAndAssignInfos(json);
+                    markSuccessfulDetails({MovieScraperInfo::Trailer});
                 } else {
                     setScraperError(error);
                 }
@@ -89,6 +105,7 @@ void TmdbMovieScrapeJob::doStart()
             [this](QJsonDocument json, ScraperError error) {
                 if (!error.hasError()) {
                     parseAndAssignInfos(json);
+                    markSuccessfulDetails({MovieScraperInfo::Poster, MovieScraperInfo::Backdrop});
                 } else {
                     setScraperError(error);
                 }
@@ -104,6 +121,7 @@ void TmdbMovieScrapeJob::doStart()
             [this](QJsonDocument json, ScraperError error) {
                 if (!error.hasError()) {
                     parseAndAssignInfos(json);
+                    markSuccessfulDetails({MovieScraperInfo::Certification});
                 } else {
                     setScraperError(error);
                 }
@@ -136,7 +154,7 @@ void TmdbMovieScrapeJob::loadCollection(const TmdbId& collectionTmdbId)
                 tmdbError.error = ScraperError::Type::ApiError;
                 tmdbError.message = tr("TMDB did not respond successfully for a movie collection request.");
                 tmdbError.technical = parsedJson.value("status_message").toString();
-                setScraperError(error);
+                setScraperError(tmdbError);
                 return;
             }
 
@@ -153,6 +171,15 @@ void TmdbMovieScrapeJob::onDownloadDone(ScraperData data)
     m_loadsLeft.removeOne(data);
     if (m_loadsLeft.isEmpty()) {
         emitFinished();
+    }
+}
+
+void TmdbMovieScrapeJob::markSuccessfulDetails(std::initializer_list<MovieScraperInfo> details)
+{
+    for (const MovieScraperInfo detail : details) {
+        if (config().details.contains(detail)) {
+            m_successfulDetails.insert(detail);
+        }
     }
 }
 
