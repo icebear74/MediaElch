@@ -6,7 +6,9 @@ OS_NAME="$(uname -s)"
 OS_REV="$(uname -r)"
 OS_MACH="$(uname -m)"
 
-if [ "${OS_NAME}" = "Linux" ]; then
+if [[ -n "${JOBS:-}" ]]; then
+	: # Respect an explicitly configured concurrency limit.
+elif [ "${OS_NAME}" = "Linux" ]; then
 	JOBS=$(grep -c '^processor' /proc/cpuinfo)
 elif [ "${OS_NAME}" = 'Darwin' ]; then
 	JOBS=$(sysctl -n hw.logicalcpu)
