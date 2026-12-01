@@ -115,6 +115,21 @@ TEST_CASE("Custom movie searches use IDs only with compatible scrapers", "[Custo
     CHECK(CustomMovieScraper::searchQueryForScraper(ImdbMovie::ID, title, ImdbId::NoId, tmdb) == title);
 }
 
+TEST_CASE("Custom movie details reuse compatible IDs without another search", "[CustomMovieScraper][load_data]")
+{
+    const ImdbId imdb("tt0322259");
+    const TmdbId tmdb("584");
+
+    CHECK(CustomMovieScraper::knownMovieIdForScraper(ImdbMovie::ID, imdb, tmdb).str() == imdb.toString());
+    CHECK(CustomMovieScraper::knownMovieIdForScraper(OmdbMovie::ID, imdb, tmdb).str() == imdb.toString());
+    CHECK(CustomMovieScraper::knownMovieIdForScraper(TmdbMovie::ID, imdb, tmdb).str() == tmdb.toString());
+    CHECK(CustomMovieScraper::knownMovieIdForScraper(TmdbMovie::ID, imdb, TmdbId::NoId).str() == imdb.toString());
+    CHECK(CustomMovieScraper::knownMovieIdForScraper(ImdbMovie::ID, ImdbId::NoId, tmdb).str().isEmpty());
+    CHECK(CustomMovieScraper::knownMovieIdForScraper(OmdbMovie::ID, ImdbId::NoId, tmdb).str().isEmpty());
+    CHECK(CustomMovieScraper::knownMovieIdForScraper("videobuster", imdb, tmdb).str().isEmpty());
+    CHECK(CustomMovieScraper::knownMovieIdForScraper(TmdbMovie::ID, ImdbId::NoId, TmdbId::NoId).str().isEmpty());
+}
+
 TEST_CASE("Custom movie search tries fallback sources in order", "[CustomMovieScraper][search]")
 {
     auto setup = setupCustomMovieScraperStubs(3);

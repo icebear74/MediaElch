@@ -74,6 +74,8 @@ public:
     QVector<MovieScraper*> scrapersNeedSearch(const QSet<MovieScraperInfo>& infos);
     static QString searchQueryForScraper(
         const QString& scraperId, const QString& title, const ImdbId& imdbId, const TmdbId& tmdbId);
+    static MovieIdentifier knownMovieIdForScraper(
+        const QString& scraperId, const ImdbId& imdbId, const TmdbId& tmdbId);
 
 private:
     ImageProvider* imageProviderForInfo(int info);

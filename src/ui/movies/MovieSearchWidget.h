@@ -90,6 +90,7 @@ private:
     /// \details Returns true if the scraper was selected, otherwise false.
     bool changeScraperTo(const QString& scraperId);
     void createCustomScraperListLabel();
+    void continueCustomScraping();
 
     void showError(const QString& message);
     void showSuccess(const QString& message);

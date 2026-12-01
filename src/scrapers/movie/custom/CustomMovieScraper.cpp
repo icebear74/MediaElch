@@ -216,6 +216,19 @@ QString CustomMovieScraper::searchQueryForScraper(
     return title;
 }
 
+MovieIdentifier CustomMovieScraper::knownMovieIdForScraper(
+    const QString& scraperId, const ImdbId& imdbId, const TmdbId& tmdbId)
+{
+    if (scraperId == TmdbMovie::ID && tmdbId.isValid()) {
+        return MovieIdentifier(tmdbId);
+    }
+    if ((scraperId == ImdbMovie::ID || scraperId == OmdbMovie::ID || scraperId == TmdbMovie::ID)
+        && imdbId.isValid()) {
+        return MovieIdentifier(imdbId);
+    }
+    return MovieIdentifier{};
+}
+
 QMap<MovieScraperInfo, MovieScraper*> CustomMovieScraper::detailsToScrapers()
 {
     QMap<MovieScraperInfo, MovieScraper*> detailMap;

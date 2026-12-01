@@ -406,6 +406,10 @@ void MovieSearchWidget::onResultDoubleClicked(QTableWidgetItem* item)
 {
     using namespace mediaelch::scraper;
 
+    if (m_resolvingImdbId) {
+        return;
+    }
+
     MovieIdentifier currentIdentifier(item->data(Qt::UserRole).toString());
 
     // For all scrapers except the CustomMovieScraper, we simply emit
@@ -472,30 +476,44 @@ void MovieSearchWidget::onResultDoubleClicked(QTableWidgetItem* item)
         m_customScraperIds.insert(m_currentScraper, currentIdentifier);
     }
 
+    if (isTitleSearch && selectedScraper->meta().identifier == TmdbMovie::ID && !m_imdbId.isValid()
+        && (m_customScrapersLeft.contains(ImdbMovie::ID) || m_customScrapersLeft.contains(OmdbMovie::ID))) {
+        m_resolvingImdbId = true;
+        emit sigScraperChanged(false);
+        resolveImdbIdFromTmdb(currentIdentifier.str(), [this]() {
+            m_resolvingImdbId = false;
+            continueCustomScraping();
+        });
+    } else {
+        continueCustomScraping();
+    }
+}
+
+void MovieSearchWidget::continueCustomScraping()
+{
+    using namespace mediaelch::scraper;
+
+    for (auto it = m_customScrapersLeft.begin(); it != m_customScrapersLeft.end();) {
+        const MovieIdentifier id = CustomMovieScraper::knownMovieIdForScraper(*it, m_imdbId, m_tmdbId);
+        if (id.str().isEmpty()) {
+            ++it;
+            continue;
+        }
+        auto* scraper = Manager::instance()->scrapers().movieScraper(*it);
+        MediaElch_Assert(scraper != nullptr);
+        m_customScraperIds.insert(scraper, id);
+        it = m_customScrapersLeft.erase(it);
+    }
+
     if (m_customScrapersLeft.isEmpty()) {
-        m_currentScraper = &custom;
+        m_currentScraper = &Manager::instance()->scrapers().customMovieScraper();
         emit sigScraperChanged(false);
         emit sigResultClicked();
-
     } else {
-        // If the title scraper was TMDb, resolve the IMDB ID so that subsequent
-        // scrapers that accept IMDB IDs (e.g. IMDB) can use it directly.
-        if (isTitleSearch && m_initialSearchScraper->meta().identifier == TmdbMovie::ID && !m_imdbId.isValid()
-            && (m_customScrapersLeft.contains(ImdbMovie::ID) || m_customScrapersLeft.contains(OmdbMovie::ID))) {
-            m_resolvingImdbId = true;
-            emit sigScraperChanged(false);
-            resolveImdbIdFromTmdb(currentIdentifier.str(), [this]() {
-                m_resolvingImdbId = false;
-                emit sigScraperChanged(true);
-                createCustomScraperListLabel();
-                setSearchTextForScraper(m_customScrapersLeft.first());
-                changeScraperTo(m_customScrapersLeft.first());
-            });
-        } else {
-            createCustomScraperListLabel();
-            setSearchTextForScraper(m_customScrapersLeft.first());
-            changeScraperTo(m_customScrapersLeft.first());
-        }
+        emit sigScraperChanged(true);
+        createCustomScraperListLabel();
+        setSearchTextForScraper(m_customScrapersLeft.first());
+        changeScraperTo(m_customScrapersLeft.first());
     }
 }
 
@@ -796,16 +814,7 @@ void MovieSearchWidget::onSkipCurrentScraper()
         // Skip a sub-scraper during multi-step workflow
         m_customScrapersLeft.removeOne(m_currentScraper->meta().identifier);
 
-        if (m_customScrapersLeft.isEmpty()) {
-            CustomMovieScraper& custom = Manager::instance()->scrapers().customMovieScraper();
-            m_currentScraper = &custom;
-            emit sigScraperChanged(false);
-            emit sigResultClicked();
-        } else {
-            createCustomScraperListLabel();
-            setSearchTextForScraper(m_customScrapersLeft.first());
-            changeScraperTo(m_customScrapersLeft.first());
-        }
+        continueCustomScraping();
     } else if (m_currentScraper->meta().identifier == CustomMovieScraper::ID) {
         // Skip the title scraper — start multi-step with remaining scrapers
         CustomMovieScraper& custom = Manager::instance()->scrapers().customMovieScraper();
