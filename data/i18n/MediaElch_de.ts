@@ -4888,6 +4888,18 @@ Operation abgebrochen.</translation>
 <context>
     <name>MovieSearchWidget</name>
     <message>
+        <source> (green: release year %1 +/- 2)</source>
+        <translation> (Grün: Erscheinungsjahr %1 +/- 2)</translation>
+    </message>
+    <message>
+        <source>%1 (year unknown)</source>
+        <translation>%1 (Jahr unbekannt)</translation>
+    </message>
+    <message>
+        <source>Release year matches %1 +/- 2 years</source>
+        <translation>Erscheinungsjahr liegt innerhalb von %1 +/- 2 Jahren</translation>
+    </message>
+    <message>
         <source>No movie search scraper is configured.</source>
         <translation>Es ist kein Scraper für die Filmsuche konfiguriert.</translation>
     </message>
@@ -4923,8 +4935,8 @@ Operation abgebrochen.</translation>
     </message>
     <message>
         <location line="+29"/>
-        <source>Search by title. When using IMDb, you can also enter an IMDb ID (tt...). For TMDB, prefix the ID with &quot;id&quot; (for example, id195927). Press Enter to search with the selected scraper.</source>
-        <translation>Suche nach Filmtitel. Bei IMDb kannst du auch eine IMDb-ID (tt...) eingeben. Für TMDB stelle der ID „id“ voran (z. B. id195927). Drücke die Eingabetaste, um mit dem ausgewählten Scraper zu suchen.</translation>
+        <source>Search by title. Trailing bracketed metadata is removed from the search. A year in brackets highlights matching results within two years. When using IMDb, you can also enter an IMDb ID (tt...). For TMDB, prefix the ID with &quot;id&quot; (for example, id195927). Press Enter to search with the selected scraper.</source>
+        <translation>Suche nach Filmtitel. Abschließende Klammerzusätze werden aus der Suche entfernt. Eine Jahreszahl in Klammern markiert passende Ergebnisse mit bis zu zwei Jahren Abweichung. Bei IMDb kannst du auch eine IMDb-ID (tt...) eingeben. Für TMDB stelle der ID „id“ voran (z. B. id195927). Drücke die Eingabetaste, um mit dem ausgewählten Scraper zu suchen.</translation>
     </message>
     <message>
         <location line="+87"/>

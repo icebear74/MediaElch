@@ -119,6 +119,7 @@ private:
     ImdbId m_imdbId;
     TmdbId m_tmdbId;
     QString m_searchString;
+    int m_searchYear = 0;
     bool m_resolvingImdbId = false;
     unsigned int m_searchGeneration = 0;
 };

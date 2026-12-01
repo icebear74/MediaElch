@@ -14,7 +14,7 @@ VideoBusterSearchJob::VideoBusterSearchJob(VideoBusterApi& api, MovieSearchJob::
 
 void VideoBusterSearchJob::doStart()
 {
-    QString query = MovieSearchJob::extractTitleAndYear(config().query).first;
+    QString query = config().parseYear ? MovieSearchJob::extractTitleAndYear(config().query).first : config().query;
     if (query.isEmpty()) {
         query = config().query;
     }

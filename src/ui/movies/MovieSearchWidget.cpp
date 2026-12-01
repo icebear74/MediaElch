@@ -117,8 +117,15 @@ void MovieSearchWidget::startSearch()
 
     MovieSearchJob::Config config;
     config.locale = m_currentLanguage;
-    config.query = ui->searchString->text().trimmed();
+    const QString enteredQuery = ui->searchString->text().trimmed();
+    const auto parsedQuery = MovieSearchJob::parseSearchQuery(enteredQuery);
+    m_searchYear = parsedQuery.year;
+    if (ImdbId::isValidFormat(enteredQuery) || isTmdbSearchId(enteredQuery)) {
+        m_searchYear = MovieSearchJob::parseSearchQuery(m_searchString).year;
+    }
+    config.query = parsedQuery.title;
     config.includeAdult = Settings::instance()->showAdultScrapers();
+    config.parseYear = false;
 
     MovieSearchJob* searchJob = nullptr;
     if (!isCustomScrapingInProgress()) {
@@ -162,6 +169,7 @@ void MovieSearchWidget::startSearch()
                 }
                 candidateConfig.query = CustomMovieScraper::searchQueryForScraper(
                     id, m_searchString, m_imdbId, m_tmdbId);
+                candidateConfig.query = MovieSearchJob::parseSearchQuery(candidateConfig.query).title;
             }
             auto* scraperSettings = Manager::instance()->scrapers().movieScraperConfig(id);
             candidateConfig.locale =
@@ -336,17 +344,26 @@ void MovieSearchWidget::onShowResults(mediaelch::scraper::MovieSearchJob* search
                       .arg(m_incompatibleSearchSources.join(QStringLiteral(", "))));
         return;
     }
+    if (m_searchYear > 0) {
+        message += tr(" (green: release year %1 +/- 2)").arg(m_searchYear);
+    }
     showSuccess(message);
 
 
     for (const MovieSearchJob::Result& result : asConst(searchJob->results())) {
-        const QString resultName = result.released.isNull()
-                                       ? result.title
+        const QString resultName = !result.released.isValid()
+                                       ? tr("%1 (year unknown)").arg(result.title)
                                        : QStringLiteral("%1 (%2)").arg(result.title, result.released.toString("yyyy"));
 
         auto* item = new QTableWidgetItem(resultName);
         item->setData(Qt::UserRole, result.identifier.str());
         item->setData(Qt::UserRole + 1, result.title);
+        item->setData(Qt::UserRole + 2, result.released.isValid() ? result.released.year() : 0);
+        if (MovieSearchJob::matchesReleaseYear(result, m_searchYear)) {
+            item->setBackground(QColor(210, 235, 210));
+            item->setForeground(QColor(0, 0, 0));
+            item->setToolTip(tr("Release year matches %1 +/- 2 years").arg(m_searchYear));
+        }
 
         const int row = ui->results->rowCount();
         ui->results->insertRow(row);
@@ -409,6 +426,13 @@ void MovieSearchWidget::onResultDoubleClicked(QTableWidgetItem* item)
         return;
     }
     m_searchString = item->data(Qt::UserRole + 1).toString();
+    const int selectedYear = item->data(Qt::UserRole + 2).toInt();
+    if (selectedYear > 0) {
+        m_searchYear = selectedYear;
+    }
+    if (m_searchYear > 0) {
+        m_searchString += QStringLiteral(" (%1)").arg(m_searchYear);
+    }
     if (selectedScraper->meta().identifier == TmdbMovie::ID) {
         const TmdbId selectedId(currentIdentifier.str());
         if (selectedId != m_tmdbId) {

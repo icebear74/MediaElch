@@ -5,6 +5,46 @@
 namespace mediaelch {
 namespace scraper {
 
+MovieSearchJob::ParsedQuery MovieSearchJob::parseSearchQuery(const QString& query)
+{
+    ParsedQuery parsed{query.trimmed(), 0};
+    static const QRegularExpression suffix(R"(\s*(?:\(([^()]*)\)|\[([^\[\]]*)\])\s*$)");
+    static const QRegularExpression yearPattern(R"(^\d{4}$)");
+    while (true) {
+        const auto match = suffix.match(parsed.title);
+        if (!match.hasMatch()) {
+            break;
+        }
+        const QString remaining = parsed.title.left(match.capturedStart()).trimmed();
+        if (remaining.isEmpty()) {
+            break;
+        }
+        const QString content = (match.captured(1).isNull() ? match.captured(2) : match.captured(1)).trimmed();
+        if (yearPattern.match(content).hasMatch()) {
+            const int year = content.toInt();
+            if (year >= 1888 && year <= 2100) {
+                parsed.year = year;
+            }
+        }
+        parsed.title = remaining;
+    }
+    return parsed;
+}
+
+bool MovieSearchJob::matchesReleaseYear(const Result& result, int year)
+{
+    return year > 0 && result.released.isValid() && qAbs(result.released.year() - year) <= 2;
+}
+
+int MovieSearchJob::preferredResultIndex(const QVector<Result>& results, int year)
+{
+    for (int i = 0; i < results.size(); ++i) {
+        if (matchesReleaseYear(results.at(i), year)) {
+            return i;
+        }
+    }
+    return results.isEmpty() ? -1 : 0;
+}
 
 QPair<QString, QString> MovieSearchJob::extractTitleAndYear(const QString& query)
 {

@@ -272,7 +272,8 @@ void MovieMultiScrapeDialog::scrapeNext()
         // non-specific, generic scraper
         MovieSearchJob::Config config;
         config.includeAdult = Settings::instance()->showAdultScrapers();
-        config.query = m_currentMovie->title();
+        config.parseYear = false;
+        config.query = MovieSearchJob::parseSearchQuery(m_currentMovie->title()).title;
         config.locale = m_currentScraper->meta().defaultLocale;
         auto* searchJob = m_currentScraper->search(config);
         connect(searchJob, &MovieSearchJob::searchFinished, this, &MovieMultiScrapeDialog::onSearchFinished);
@@ -313,7 +314,9 @@ void MovieMultiScrapeDialog::onSearchFinished(mediaelch::scraper::MovieSearchJob
 
     } else {
         // Non-custom-movie scraper found a title => scrape it
-        MovieIdentifier id = searchJob->results().first().identifier;
+        const int year = MovieSearchJob::parseSearchQuery(m_currentMovie->title()).year;
+        const int index = MovieSearchJob::preferredResultIndex(searchJob->results(), year);
+        MovieIdentifier id = searchJob->results().at(index).identifier;
         m_currentMovie->controller()->loadData({{m_currentScraper, id}}, m_currentLanguage, m_infosToLoad);
     }
 }
@@ -343,7 +346,9 @@ void MovieMultiScrapeDialog::onCustomScraperSearchFinished(mediaelch::scraper::M
         // Placeholder; we still want to search with all other scrapers
         m_currentIds.insert(scraper, MovieIdentifier{""});
     } else {
-        m_currentIds.insert(scraper, searchJob->results().first().identifier);
+        const int year = MovieSearchJob::parseSearchQuery(m_currentMovie->title()).year;
+        const int index = MovieSearchJob::preferredResultIndex(searchJob->results(), year);
+        m_currentIds.insert(scraper, searchJob->results().at(index).identifier);
     }
 
     startNextCustomScraperSearch();
@@ -371,6 +376,7 @@ void MovieMultiScrapeDialog::startNextCustomScraperSearch()
 
         mediaelch::scraper::MovieSearchJob::Config config;
         config.includeAdult = Settings::instance()->showAdultScrapers();
+        config.parseYear = false;
         auto* scraperSettings = Manager::instance()->scrapers().movieScraperConfig(nextScraper->meta().identifier);
         config.locale = scraperSettings != nullptr ? scraperSettings->language() : nextScraper->meta().defaultLocale;
 
@@ -378,6 +384,7 @@ void MovieMultiScrapeDialog::startNextCustomScraperSearch()
             m_currentMovie->title().replace('.', ' '),
             m_currentMovie->imdbId(),
             m_currentMovie->tmdbId());
+        config.query = MovieSearchJob::parseSearchQuery(config.query).title;
 
         MovieSearchJob* nextSearchJob = nextScraper->search(config);
         MediaElch_Expects(nextSearchJob != nullptr);
