@@ -42,7 +42,7 @@ gather_project_and_system_details() {
 		GIT_BRANCH="$(git rev-parse --abbrev-ref HEAD)"
 	fi
 
-	GIT_VERSION_FULL=$(git describe --always --abbrev=12 | sed -e 's/-g.*$// ; s/^v//') # Format: 2.4.3-123
+	GIT_VERSION_FULL=$(git describe --abbrev=12 | sed -e 's/-g.*$// ; s/^v//') # Format: 2.4.3-123
 	GIT_VERSION=${GIT_VERSION_FULL//-/.}                                       # Format: 2.4.3
 	GIT_REVISION=${GIT_VERSION_FULL//*-/}                                      # Format: 123
 	GIT_DATE=$(git --git-dir=".git" show --no-patch --pretty="%ci")
