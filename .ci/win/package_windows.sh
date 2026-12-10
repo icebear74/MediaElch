@@ -67,7 +67,9 @@ mkdir -p pkg-zip/MediaElch
 cp release/MediaElch.exe pkg-zip/MediaElch/
 
 while IFS= read -r file; do
-	if [[ ${file:0:1} != \# ]] ; then
+	# Keep upstream's explicit runtime dependencies as well as resolving imports:
+	# dynamically loaded libraries are not necessarily visible to objdump.
+	if [[ -n "$file" && ${file:0:1} != \# ]] ; then
 		cp "${MXE_LIB}/${file:?}" pkg-zip/MediaElch/
 	fi
 done < "${PROJECT_DIR}/.ci/win/dll_list_qt${QT_MAJOR_VERSION:?}.txt"
@@ -102,6 +104,8 @@ elif [[ "${QT_MAJOR_VERSION}" = "6" ]]; then
 	cp "${MXE_LIB}/qt${QT_MAJOR_VERSION}/plugins/iconengines/qsvgicon.dll" pkg-zip/MediaElch/iconengines/
 
 	cp -R "${MXE_LIB}/qt${QT_MAJOR_VERSION}/plugins/tls/" pkg-zip/MediaElch/
+	cp -R "${MXE_LIB}/qt${QT_MAJOR_VERSION}/plugins/multimedia/" pkg-zip/MediaElch/
+	cp -R "${MXE_LIB}/qt${QT_MAJOR_VERSION}/plugins/networkinformation/" pkg-zip/MediaElch/
 fi
 
 print_info "Copying MediaInfo.dll"
@@ -126,6 +130,23 @@ if [[ "${QT_MAJOR_VERSION}" = "6" ]]; then
 		print_fatal "German translation for Qt is missing!"
 	fi
 fi
+
+print_info "Bundling and checking transitive Windows DLL dependencies"
+# The OpenSSL TLS plugin loads these at runtime, so PE imports alone miss them.
+if [[ -f pkg-zip/MediaElch/tls/qopensslbackend.dll ]]; then
+	shopt -s nullglob
+	openssl_dlls=("${MXE_LIB}"/bin/libssl*.dll "${MXE_LIB}"/bin/libcrypto*.dll)
+	shopt -u nullglob
+	if (( ${#openssl_dlls[@]} < 2 )); then
+		print_fatal "OpenSSL TLS plugin is present, but its runtime DLLs are missing."
+	fi
+	cp "${openssl_dlls[@]}" pkg-zip/MediaElch/
+fi
+python3 "${PROJECT_DIR}/.ci/win/bundle_dll_dependencies.py" \
+	--package pkg-zip/MediaElch \
+	--search "${MXE_LIB}/bin" \
+	--search "${MXE_LIB}/qt${QT_MAJOR_VERSION}/bin" \
+	--objdump "${MXE_DIR}/usr/bin/${MXE_TARGET}-objdump"
 
 #######################################################
 # Finalize Zip (name, chmod)
