@@ -28,6 +28,8 @@ public:
         /// \brief Language key for the scraper, e.g. "en-US", "de-DE", ...
         Locale locale = Locale::English;
         bool includeAdult = false;
+        /// \brief Maximum results to return for TMDb searches. Negative values or 0 skip the search.
+        int maxResults = 50;
         /// Whether a scraper may infer a year from the query itself.
         bool parseYear = true;
     };

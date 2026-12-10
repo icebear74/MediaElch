@@ -65,7 +65,7 @@ bool TvShowProxyModel::filterAcceptsRowItself(int sourceRow, const QModelIndex& 
     TvShowBaseModelItem& item = model->getItem(sourceIndex);
     for (Filter* filter : m_filters) {
         bool accepted = true;
-        if (item.type() == TvShowType::Episode) {
+        if (item.type() == TvShowType::Episode && !filter->isInfo(TvShowFilters::Scraped)) {
             auto* episode = dynamic_cast<EpisodeModelItem*>(&item);
             accepted = episode != nullptr && filter->accepts(episode->tvShowEpisode());
         } else if (item.tvShow() != nullptr) {
@@ -172,5 +172,6 @@ void TvShowProxyModel::setFilter(QVector<Filter*> filters, QString text)
 void TvShowProxyModel::setSortMode(SortMode mode)
 {
     m_sortMode = mode;
+    invalidate();
     sort(0, Qt::AscendingOrder);
 }

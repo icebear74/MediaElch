@@ -37,9 +37,9 @@ TvShowModel::TvShowModel(QObject* parent) : QAbstractItemModel(parent)
         iconWithMediaStatusColor("tool_imageeffects", MediaStatusState::YELLOW));
 
     m_icons[TvShowRoles::HasExtraFanart].insert(
-        false, iconWithMediaStatusColor("media-album-cover", MediaStatusState::RED));
+        static_cast<int>(MediaStatusState::RED), iconWithMediaStatusColor("media-album-cover", MediaStatusState::RED));
     m_icons[TvShowRoles::HasExtraFanart].insert(
-        true, iconWithMediaStatusColor("media-album-cover", MediaStatusState::GREEN));
+        static_cast<int>(MediaStatusState::GREEN), iconWithMediaStatusColor("media-album-cover", MediaStatusState::GREEN));
 
     m_icons[TvShowRoles::HasThumb].insert(
         static_cast<int>(MediaStatusState::RED), iconWithMediaStatusColor("viewimage", MediaStatusState::RED));
@@ -48,18 +48,20 @@ TvShowModel::TvShowModel(QObject* parent) : QAbstractItemModel(parent)
     m_icons[TvShowRoles::HasThumb].insert(
         static_cast<int>(MediaStatusState::YELLOW), iconWithMediaStatusColor("viewimage", MediaStatusState::YELLOW));
 
-    m_icons[TvShowRoles::HasLogo].insert(false, iconWithMediaStatusColor("filmgrain", MediaStatusState::RED));
-    m_icons[TvShowRoles::HasLogo].insert(true, iconWithMediaStatusColor("filmgrain", MediaStatusState::GREEN));
+    m_icons[TvShowRoles::HasLogo].insert(
+        static_cast<int>(MediaStatusState::RED), iconWithMediaStatusColor("filmgrain", MediaStatusState::RED));
+    m_icons[TvShowRoles::HasLogo].insert(
+        static_cast<int>(MediaStatusState::GREEN), iconWithMediaStatusColor("filmgrain", MediaStatusState::GREEN));
 
     m_icons[TvShowRoles::HasClearArt].insert(
-        false, iconWithMediaStatusColor("tools-media-optical-burn-image", MediaStatusState::RED));
+        static_cast<int>(MediaStatusState::RED), iconWithMediaStatusColor("tools-media-optical-burn-image", MediaStatusState::RED));
     m_icons[TvShowRoles::HasClearArt].insert(
-        true, iconWithMediaStatusColor("tools-media-optical-burn-image", MediaStatusState::GREEN));
+        static_cast<int>(MediaStatusState::GREEN), iconWithMediaStatusColor("tools-media-optical-burn-image", MediaStatusState::GREEN));
 
     m_icons[TvShowRoles::HasCharacterArt].insert(
-        false, iconWithMediaStatusColor("edit-image-face-show", MediaStatusState::RED));
+        static_cast<int>(MediaStatusState::RED), iconWithMediaStatusColor("edit-image-face-show", MediaStatusState::RED));
     m_icons[TvShowRoles::HasCharacterArt].insert(
-        true, iconWithMediaStatusColor("edit-image-face-show", MediaStatusState::GREEN));
+        static_cast<int>(MediaStatusState::GREEN), iconWithMediaStatusColor("edit-image-face-show", MediaStatusState::GREEN));
 
     m_icons[TvShowRoles::HasBanner].insert(
         static_cast<int>(MediaStatusState::RED), iconWithMediaStatusColor("insert-image", MediaStatusState::RED));
