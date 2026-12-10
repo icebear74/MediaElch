@@ -59,6 +59,86 @@ class DllBundleTests(unittest.TestCase):
                     dlls.bundle(root, [root], "objdump")
 
 
+@unittest.skipUnless(shutil.which("zip") and shutil.which("bash"), "zip and Bash required")
+class WindowsPackagingTests(unittest.TestCase):
+    def test_upstream_runtime_lists_and_qt_plugins_are_packaged(self):
+        for qt in ("5", "6"):
+            with self.subTest(qt=qt), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                project = root / "project"
+                win = project / ".ci/win"
+                win.mkdir(parents=True)
+                script = (ROOT / ".ci/win/package_windows.sh").read_text()
+                script = script.replace('export MXE_DIR="/build/mxe"',
+                                        'export MXE_DIR="$TEST_MXE_DIR"')
+                (win / "package_windows.sh").write_text(script)
+                shutil.copy2(ROOT / ".ci/win/bundle_dll_dependencies.py", win)
+                dll_list = ROOT / f".ci/win/dll_list_qt{qt}.txt"
+                shutil.copy2(dll_list, win)
+                (project / ".ci/ci_utils.sh").write_text("""
+print_info() { :; }
+print_success() { :; }
+print_fatal() { echo "$*" >&2; exit 1; }
+gather_project_and_system_details() { ME_VERSION_NAME=test; }
+WIN_FFMPEG_FOLDER_NAME=ffmpeg
+""")
+                mxe = root / "mxe"
+                target = "x86_64-w64-mingw32.shared"
+                lib = mxe / "usr" / target
+
+                def create(path, content=b"fixture"):
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(content)
+
+                entries = [line for line in dll_list.read_text().splitlines()
+                           if line and not line.startswith("#")]
+                for entry in entries:
+                    create(lib / entry)
+                plugins = ["sqldrivers/qsqlite.dll", "platforms/qwindows.dll",
+                           "platforms/qminimal.dll", "imageformats/qjpeg.dll"]
+                if qt == "5":
+                    plugins += ["styles/qwindowsvistastyle.dll", "mediaservice/dsengine.dll"]
+                    create(lib / "bin/opengl32.dll", b"mesa")
+                    create(lib / "bin/libgallium_wgl.dll", b"gallium")
+                else:
+                    plugins += ["styles/qmodernwindowsstyle.dll", "iconengines/qsvgicon.dll",
+                                "tls/qopensslbackend.dll", "multimedia/plugin.dll",
+                                "networkinformation/plugin.dll"]
+                    create(lib / "bin/libssl-test.dll")
+                    create(lib / "bin/libcrypto-test.dll")
+                for plugin in plugins:
+                    create(lib / f"qt{qt}/plugins" / plugin)
+                create(project / f"build/win-qt{qt}/release/MediaElch.exe")
+                create(project / "third_party/packaging_win/MediaInfo.dll")
+                create(project / "third_party/packaging_win/ffmpeg/bin/ffmpeg.exe")
+                translations = root / "translations"
+                create(translations / "qt_de.qm")
+                binary = root / "bin"
+                create(binary / "qmake", b'#!/bin/sh\nprintf "%s\\n" "$TEST_TRANSLATIONS"\n')
+                (binary / "qmake").chmod(0o755)
+                objdump = mxe / "usr/bin" / f"{target}-objdump"
+                create(objdump, b"#!/bin/sh\nexit 0\n")
+                objdump.chmod(0o755)
+                env = dict(os.environ, QT_MAJOR_VERSION=qt, TEST_MXE_DIR=str(mxe),
+                           TEST_TRANSLATIONS=str(translations),
+                           PATH=f"{binary}:{os.environ['PATH']}")
+                result = subprocess.run(["bash", str(win / "package_windows.sh")],
+                                        env=env, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                package = project / f"build/win-qt{qt}/pkg-zip/MediaElch"
+                for entry in entries:
+                    self.assertTrue((package / Path(entry).name).is_file(), entry)
+                self.assertTrue((package / "MediaInfo.dll").is_file())
+                for plugin in plugins:
+                    self.assertTrue((package / plugin).is_file(), plugin)
+                if qt == "5":
+                    self.assertEqual((package / "opengl32sw.dll").read_bytes(), b"mesa")
+                    self.assertEqual((package / "libgallium_wgl.dll").read_bytes(), b"gallium")
+                else:
+                    self.assertTrue((package / "libssl-test.dll").is_file())
+                    self.assertTrue((package / "libcrypto-test.dll").is_file())
+
+
 @unittest.skipUnless(shutil.which("git") and shutil.which("bash"), "Git and Bash required")
 class HeadlessBuildTests(unittest.TestCase):
     def setUp(self):

@@ -23,8 +23,9 @@ Windows installation or FUSE mount is required on the build server.
 The build produces a **Linux x86_64 AppImage** (Qt 5, Ubuntu 22.04/glibc 2.35
 baseline) and a **Windows x64 portable ZIP** (Qt 6, Windows 10/11) containing
 `MediaElch.exe`, Qt plugins, DLLs, MediaInfo and FFmpeg.
-The Windows packaging step follows DLL imports recursively (including Qt plugins)
-and aborts on unresolved non-system DLLs. Windows system DLLs are not redistributed.
+The Windows packaging step includes the upstream runtime DLL lists and follows
+DLL imports recursively (including Qt plugins), aborting on unresolved non-system
+DLLs. Windows system DLLs are not redistributed.
 Packages are placed in `build/headless/artifacts/`. These are GUI applications:
 building is headless, but normal use on the destination machine requires a desktop.
 On Linux, make the AppImage executable and run it; without FUSE, use

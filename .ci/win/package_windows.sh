@@ -67,9 +67,9 @@ mkdir -p pkg-zip/MediaElch
 cp release/MediaElch.exe pkg-zip/MediaElch/
 
 while IFS= read -r file; do
-	# Seed Qt modules, including ones loaded at runtime. Other DLLs are resolved
-	# recursively below instead of relying on version-specific ICU/JPEG names.
-	if [[ "$file" == qt*/bin/* ]] ; then
+	# Keep upstream's explicit runtime dependencies as well as resolving imports:
+	# dynamically loaded libraries are not necessarily visible to objdump.
+	if [[ -n "$file" && ${file:0:1} != \# ]] ; then
 		cp "${MXE_LIB}/${file:?}" pkg-zip/MediaElch/
 	fi
 done < "${PROJECT_DIR}/.ci/win/dll_list_qt${QT_MAJOR_VERSION:?}.txt"
