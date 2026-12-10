@@ -176,6 +176,7 @@ ScraperSettingsWidget::ScraperSettingsWidget(QWidget* parent) : QWidget(parent),
 
     ui->customScraperTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
     ui->customScraperTable->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
+    ui->customScraperTable->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
     ui->customScraperTable->verticalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
 
     m_omdbWarningLabel = new QLabel(this);
@@ -268,11 +269,34 @@ void ScraperSettingsWidget::loadSettings()
     ui->customScraperTable->clearContents();
     ui->customScraperTable->setRowCount(0);
 
+    ui->movieSearchFallbacks->clear();
+    auto addFallback = [this](mediaelch::scraper::MovieScraper* scraper, bool checked) {
+        auto* item = new QListWidgetItem(scraper->meta().name, ui->movieSearchFallbacks);
+        item->setData(Qt::UserRole, scraper->meta().identifier);
+        item->setFlags(item->flags() | Qt::ItemIsUserCheckable | Qt::ItemIsDragEnabled);
+        item->setCheckState(checked ? Qt::Checked : Qt::Unchecked);
+    };
+    for (const QString& id : m_settings->customMovieSearchFallbacks()) {
+        auto* scraper = Manager::instance()->scrapers().movieScraper(id);
+        if (scraper != nullptr && scraper->meta().identifier != mediaelch::scraper::CustomMovieScraper::ID
+            && scraper->scraperNativelySupports().contains(MovieScraperInfo::Title)) {
+            addFallback(scraper, true);
+        }
+    }
+    for (auto* scraper : Manager::instance()->scrapers().movieScrapers()) {
+        if (scraper->meta().identifier != mediaelch::scraper::CustomMovieScraper::ID
+            && scraper->scraperNativelySupports().contains(MovieScraperInfo::Title)
+            && !m_settings->customMovieSearchFallbacks().contains(scraper->meta().identifier)) {
+            addFallback(scraper, false);
+        }
+    }
+
     for (const auto info : infos) {
         int row = ui->customScraperTable->rowCount();
         ui->customScraperTable->insertRow(row);
         ui->customScraperTable->setItem(row, 0, new QTableWidgetItem(titleForMovieScraperInfo(info)));
         ui->customScraperTable->setCellWidget(row, 1, comboForMovieScraperInfo(info));
+        ui->customScraperTable->setCellWidget(row, 2, comboForMovieScraperInfo(info, true));
     }
 
     updateOmdbApiKeyWarning();
@@ -286,13 +310,25 @@ void ScraperSettingsWidget::onSaveSettings()
 {
     // Custom movie scraper
     QMap<MovieScraperInfo, QString> customMovieScraper;
+    QMap<MovieScraperInfo, QString> customMovieScraperFallback;
     for (int row = 0, n = ui->customScraperTable->rowCount(); row < n; ++row) {
         auto* box = dynamic_cast<QComboBox*>(ui->customScraperTable->cellWidget(row, 1));
         MovieScraperInfo info = MovieScraperInfo(box->itemData(0, Qt::UserRole + 1).toInt());
         QString scraper = box->itemData(box->currentIndex()).toString();
         customMovieScraper.insert(info, scraper);
+        auto* fallback = static_cast<QComboBox*>(ui->customScraperTable->cellWidget(row, 2));
+        customMovieScraperFallback.insert(info, fallback->currentData().toString());
     }
     m_settings->setCustomMovieScraper(customMovieScraper);
+    m_settings->setCustomMovieScraperFallback(customMovieScraperFallback);
+    QStringList fallbacks;
+    for (int row = 0; row < ui->movieSearchFallbacks->count(); ++row) {
+        const auto* item = ui->movieSearchFallbacks->item(row);
+        if (item->checkState() == Qt::Checked) {
+            fallbacks.append(item->data(Qt::UserRole).toString());
+        }
+    }
+    m_settings->setCustomMovieSearchFallbacks(fallbacks);
 
     // ui->scraperSettings->saveSettings();
     ui->customTvScraperSettings->saveSettings();
@@ -300,14 +336,15 @@ void ScraperSettingsWidget::onSaveSettings()
     m_settings->setShowAdultScrapers(ui->scraperSettings->showAdultScraper());
 }
 
-QComboBox* ScraperSettingsWidget::comboForMovieScraperInfo(const MovieScraperInfo info)
+QComboBox* ScraperSettingsWidget::comboForMovieScraperInfo(const MovieScraperInfo info, bool fallback)
 {
-    QString currentScraper = m_settings->customMovieScraper().value(info, "notset");
+    QString currentScraper = fallback ? m_settings->customMovieScraperFallback().value(info)
+                                      : m_settings->customMovieScraper().value(info, "notset");
 
     auto* box = new QComboBox();
     int index = 0;
-    if (info != MovieScraperInfo::Title) {
-        box->addItem(tr("Don't use"), "");
+    if (info != MovieScraperInfo::Title || fallback) {
+        box->addItem(fallback ? tr("None") : tr("Don't use"), "");
         box->setItemData(0, static_cast<int>(info), Qt::UserRole + 1);
         index = 1;
     }
@@ -393,10 +430,12 @@ void ScraperSettingsWidget::updateOmdbApiKeyWarning()
 
     bool omdbUsed = false;
     for (int row = 0; row < ui->customScraperTable->rowCount(); ++row) {
-        auto* box = dynamic_cast<QComboBox*>(ui->customScraperTable->cellWidget(row, 1));
-        if (box != nullptr && box->currentData().toString() == OmdbMovie::ID) {
-            omdbUsed = true;
-            break;
+        for (int column : {1, 2}) {
+            auto* box = dynamic_cast<QComboBox*>(ui->customScraperTable->cellWidget(row, column));
+            if (box != nullptr && box->currentData().toString() == OmdbMovie::ID) {
+                omdbUsed = true;
+                break;
+            }
         }
     }
 

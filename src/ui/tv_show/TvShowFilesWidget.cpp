@@ -2,6 +2,7 @@
 #include "ui_TvShowFilesWidget.h"
 
 #include <QCheckBox>
+#include <QComboBox>
 #include <QDesktopServices>
 #include <QMessageBox>
 
@@ -34,6 +35,18 @@ TvShowFilesWidget::TvShowFilesWidget(QWidget* parent) :
     m_tvShowProxyModel->setFilterCaseSensitivity(Qt::CaseInsensitive);
     m_tvShowProxyModel->setDynamicSortFilter(true);
     m_tvShowProxyModel->sort(0, Qt::AscendingOrder);
+
+    ui->sortByCombo->addItem(tr("Title"), static_cast<int>(TvShowProxyModel::SortMode::Title));
+    ui->sortByCombo->addItem(tr("First aired"), static_cast<int>(TvShowProxyModel::SortMode::FirstAired));
+    ui->sortByCombo->addItem(tr("Episode count"), static_cast<int>(TvShowProxyModel::SortMode::EpisodeCount));
+    ui->sortByCombo->addItem(tr("Scrape status"), static_cast<int>(TvShowProxyModel::SortMode::ScrapeStatus));
+    connect(ui->sortByCombo,
+        qOverload<int>(&QComboBox::currentIndexChanged),
+        this,
+        [this](int index) {
+            const auto mode = static_cast<TvShowProxyModel::SortMode>(ui->sortByCombo->itemData(index).toInt());
+            m_tvShowProxyModel->setSortMode(mode);
+        });
 
     ui->files->setModel(m_tvShowProxyModel);
     ui->files->setAttribute(Qt::WA_MacShowFocusRect, false);
@@ -497,7 +510,10 @@ void TvShowFilesWidget::hideSpecialsInMissingEpisodes()
 /// \todo: respect filters and not only filter text
 void TvShowFilesWidget::setFilter(const QVector<Filter*>& filters, QString text)
 {
-    QString filterText = filters.isEmpty() ? text : filters.first()->shortText();
+    QString filterText = text;
+    if (!filters.isEmpty() && filters.first()->isInfo(TvShowFilters::Title)) {
+        filterText = filters.first()->shortText();
+    }
     m_tvShowProxyModel->setFilterWildcard("*" + filterText + "*");
     m_tvShowProxyModel->setFilter(filters, text);
 }

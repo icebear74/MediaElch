@@ -4576,6 +4576,10 @@ Operation abgebrochen.</translation>
 <context>
     <name>MovieMultiScrapeDialog</name>
     <message>
+        <source>No movie scrapers are configured for the selected details.</source>
+        <translation>Für die ausgewählten Details sind keine Film-Scraper konfiguriert.</translation>
+    </message>
+    <message>
         <location filename="../../src/ui/movies/MovieMultiScrapeDialog.ui" line="+23"/>
         <source>Movie Multi Scrape</source>
         <translation>Multi-Film Scraper</translation>
@@ -4884,6 +4888,42 @@ Operation abgebrochen.</translation>
 <context>
     <name>MovieSearchWidget</name>
     <message>
+        <source> (green: release year %1 +/- 2)</source>
+        <translation> (Grün: Erscheinungsjahr %1 +/- 2)</translation>
+    </message>
+    <message>
+        <source>%1 (year unknown)</source>
+        <translation>%1 (Jahr unbekannt)</translation>
+    </message>
+    <message>
+        <source>Release year matches %1 +/- 2 years</source>
+        <translation>Erscheinungsjahr liegt innerhalb von %1 +/- 2 Jahren</translation>
+    </message>
+    <message>
+        <source>No movie search scraper is configured.</source>
+        <translation>Es ist kein Scraper für die Filmsuche konfiguriert.</translation>
+    </message>
+    <message>
+        <source>These sources cannot search the supplied ID: %1</source>
+        <translation>Diese Quellen können nicht nach der angegebenen ID suchen: %1</translation>
+    </message>
+    <message>
+        <source>No results. These sources cannot search the supplied ID: %1</source>
+        <translation>Keine Ergebnisse. Diese Quellen können nicht nach der angegebenen ID suchen: %1</translation>
+    </message>
+    <message>
+        <source> (source: %1)</source>
+        <translation> (Quelle: %1)</translation>
+    </message>
+    <message>
+        <source>No title scraper is configured.</source>
+        <translation>Es ist kein Scraper für den Titel konfiguriert.</translation>
+    </message>
+    <message>
+        <source>Select a search result before loading movie information.</source>
+        <translation>Wähle ein Suchergebnis aus, bevor du Filminformationen lädst.</translation>
+    </message>
+    <message>
         <location filename="../../src/ui/movies/MovieSearchWidget.ui" line="+31"/>
         <source>Scraper</source>
         <translation>Scraper</translation>
@@ -4895,8 +4935,8 @@ Operation abgebrochen.</translation>
     </message>
     <message>
         <location line="+29"/>
-        <source>Search by title. When using IMDb, you can also enter an IMDb ID (tt...). For TMDB, prefix the ID with &quot;id&quot; (for example, id195927). Press Enter to search with the selected scraper.</source>
-        <translation>Suche nach Filmtitel. Bei IMDb kannst du auch eine IMDb-ID (tt...) eingeben. Für TMDB stelle der ID „id“ voran (z. B. id195927). Drücke die Eingabetaste, um mit dem ausgewählten Scraper zu suchen.</translation>
+        <source>Search by title. Trailing bracketed metadata is removed from the search. A year in brackets highlights matching results within two years. When using IMDb, you can also enter an IMDb ID (tt...). For TMDB, prefix the ID with &quot;id&quot; (for example, id195927). Press Enter to search with the selected scraper.</source>
+        <translation>Suche nach Filmtitel. Abschließende Klammerzusätze werden aus der Suche entfernt. Eine Jahreszahl in Klammern markiert passende Ergebnisse mit bis zu zwei Jahren Abweichung. Bei IMDb kannst du auch eine IMDb-ID (tt...) eingeben. Für TMDB stelle der ID „id“ voran (z. B. id195927). Drücke die Eingabetaste, um mit dem ausgewählten Scraper zu suchen.</translation>
     </message>
     <message>
         <location line="+87"/>
@@ -7412,6 +7452,10 @@ Operation abgebrochen.</translation>
 </context>
 <context>
     <name>ScraperSettingsWidget</name>
+    <message>
+        <source>Initial search fallbacks (tried in order after the title scraper; drag to reorder):</source>
+        <translation>Ersatzquellen für die erste Suche (werden nach dem Titel-Scraper der Reihe nach versucht; zum Sortieren ziehen):</translation>
+    </message>
     <message>
         <location filename="../../src/ui/settings/ScraperSettingsWidget.ui" line="+74"/>
         <source>Scraper</source>
@@ -10485,6 +10529,27 @@ automatisch nach dem Laden</translation>
     <message>
         <source>Type to filter the list. Use the arrow keys to select an item, Enter to open it, or Escape to close.</source>
         <translation>Gib Text ein, um die Liste zu filtern. Wähle mit den Pfeiltasten einen Eintrag aus, öffne ihn mit der Eingabetaste oder schließe die Suche mit Escape.</translation>
+    </message>
+</context>
+<context>
+    <name>mediaelch::scraper::MovieSearchJob</name>
+    <message>
+        <source>Movie search failed: %1</source>
+        <translation>Filmsuche fehlgeschlagen: %1</translation>
+    </message>
+</context>
+<context>
+    <name>mediaelch::scraper::CustomMovieScrapeJob</name>
+    <message>
+        <source>Some movie details could not be loaded: %1</source>
+        <translation>Einige Filmdetails konnten nicht geladen werden: %1</translation>
+    </message>
+</context>
+<context>
+    <name>mediaelch::scraper::ImdbMovieScrapeJob</name>
+    <message>
+        <source>IMDb returned no usable movie details for %1.</source>
+        <translation>IMDb hat keine verwertbaren Filmdetails für %1 zurückgegeben.</translation>
     </message>
 </context>
 </TS>

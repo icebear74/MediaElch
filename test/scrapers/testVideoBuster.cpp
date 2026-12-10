@@ -37,6 +37,30 @@ static auto makeScrapeJob(const QString& id)
 
 TEST_CASE("VideoBuster returns valid search results", "[movie][VideoBuster][search]")
 {
+    SECTION("Parses result markup with reordered attributes and nested title elements")
+    {
+        const QString html = R"(
+            <h3 data-result="movie" class="movie-name name">
+                <a data-tracking="search" href="/dvd-bluray-verleih/183469/findet-dorie">
+                    <span>Findet&nbsp;Dorie</span><span class="release-year"> (2016)</span>
+                </a>
+            </h3>
+            <h3 class="name">
+                <a href='/dvd-bluray-verleih/123/another-movie' title='Another movie'>
+                    Another &amp; Movie
+                </a>
+            </h3>)";
+        const auto results = VideoBusterSearchJob::parseSearchResults(html);
+
+        REQUIRE(results.size() == 2);
+        CHECK(results[0].identifier.str() == "/dvd-bluray-verleih/183469/findet-dorie");
+        CHECK(results[0].title == "Findet Dorie");
+        CHECK(results[0].released == QDate(2016, 1, 1));
+        CHECK(results[1].identifier.str() == "/dvd-bluray-verleih/123/another-movie");
+        CHECK(results[1].title == "Another & Movie");
+        CHECK_FALSE(results[1].released.isValid());
+    }
+
     SECTION("Search by movie name returns correct results")
     {
         MovieSearchJob::Config config{"Findet Dorie", mediaelch::Locale("de-DE")};

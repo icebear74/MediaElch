@@ -82,7 +82,7 @@ void OmdbMovieSearchJob::searchViaImdbId()
 
 void OmdbMovieSearchJob::searchViaQuery()
 {
-    const QueryAndYear queryAndYear = extractYear(config().query);
+    const QueryAndYear queryAndYear = config().parseYear ? extractYear(config().query) : QueryAndYear{config().query, 0};
     const int year = queryAndYear.year;
     const QString query = queryAndYear.query;
     m_api.searchForMovie(query, year, 1, [this](QJsonDocument json, ScraperError error) {

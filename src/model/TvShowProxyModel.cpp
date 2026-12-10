@@ -4,6 +4,7 @@
 #include "globals/Manager.h"
 #include "model/tv_show/EpisodeModelItem.h"
 #include "model/tv_show/SeasonModelItem.h"
+#include "model/tv_show/TvShowModelItem.h"
 
 TvShowProxyModel::TvShowProxyModel(QObject* parent) : QSortFilterProxyModel(parent)
 {
@@ -51,7 +52,30 @@ bool TvShowProxyModel::filterAcceptsRow(int source_row, const QModelIndex& sourc
 
 bool TvShowProxyModel::filterAcceptsRowItself(int sourceRow, const QModelIndex& sourceParent) const
 {
-    return QSortFilterProxyModel::filterAcceptsRow(sourceRow, sourceParent);
+    if (!QSortFilterProxyModel::filterAcceptsRow(sourceRow, sourceParent)) {
+        return false;
+    }
+
+    const QModelIndex sourceIndex = sourceModel()->index(sourceRow, 0, sourceParent);
+    auto* model = dynamic_cast<TvShowModel*>(sourceModel());
+    if (model == nullptr || !sourceIndex.isValid()) {
+        return true;
+    }
+
+    TvShowBaseModelItem& item = model->getItem(sourceIndex);
+    for (Filter* filter : m_filters) {
+        bool accepted = true;
+        if (item.type() == TvShowType::Episode && !filter->isInfo(TvShowFilters::Scraped)) {
+            auto* episode = dynamic_cast<EpisodeModelItem*>(&item);
+            accepted = episode != nullptr && filter->accepts(episode->tvShowEpisode());
+        } else if (item.tvShow() != nullptr) {
+            accepted = filter->accepts(item.tvShow());
+        }
+        if (!accepted) {
+            return false;
+        }
+    }
+    return true;
 }
 
 bool TvShowProxyModel::hasAcceptedChildren(int source_row, const QModelIndex& source_parent) const
@@ -85,6 +109,9 @@ bool TvShowProxyModel::hasAcceptedChildren(int source_row, const QModelIndex& so
 bool TvShowProxyModel::lessThan(const QModelIndex& left, const QModelIndex& right) const
 {
     auto* model = dynamic_cast<TvShowModel*>(sourceModel());
+    if (model == nullptr) {
+        return QSortFilterProxyModel::lessThan(left, right);
+    }
     TvShowBaseModelItem& leftItem = model->getItem(left);
     TvShowBaseModelItem& rightItem = model->getItem(right);
 
@@ -101,14 +128,27 @@ bool TvShowProxyModel::lessThan(const QModelIndex& left, const QModelIndex& righ
         }
 
         if (leftItem.type() == TvShowType::TvShow) {
-            // Unscraped TV shows come first, then scraped ones. Each section is sorted by the TVShows' sort-title.
-            bool leftNew = !leftItem.tvShow()->infoLoaded() || leftItem.tvShow()->hasNewEpisodes();
-            bool rightNew = !rightItem.tvShow()->infoLoaded() || rightItem.tvShow()->hasNewEpisodes();
-            if (leftNew && !rightNew) {
-                return true;
-            }
-            if (!leftNew && rightNew) {
-                return false;
+            if (m_sortMode == SortMode::FirstAired) {
+                const QDate leftDate = sourceModel()->data(left, TvShowRoles::FirstAiredRole).toDate();
+                const QDate rightDate = sourceModel()->data(right, TvShowRoles::FirstAiredRole).toDate();
+                if (leftDate.isValid() != rightDate.isValid()) {
+                    return leftDate.isValid();
+                }
+                if (leftDate != rightDate) {
+                    return leftDate < rightDate;
+                }
+            } else if (m_sortMode == SortMode::EpisodeCount) {
+                const int leftCount = leftItem.tvShow()->episodeCount();
+                const int rightCount = rightItem.tvShow()->episodeCount();
+                if (leftCount != rightCount) {
+                    return leftCount < rightCount;
+                }
+            } else if (m_sortMode == SortMode::ScrapeStatus) {
+                const bool leftScraped = sourceModel()->data(left, TvShowRoles::ScrapedRole).toBool();
+                const bool rightScraped = sourceModel()->data(right, TvShowRoles::ScrapedRole).toBool();
+                if (leftScraped != rightScraped) {
+                    return !leftScraped;
+                }
             }
 
             const QString leftTitle = sourceModel()->data(left, TvShowRoles::SortTitleRole).toString();
@@ -126,4 +166,12 @@ void TvShowProxyModel::setFilter(QVector<Filter*> filters, QString text)
 {
     m_filters = std::move(filters);
     m_filterText = std::move(text);
+    invalidateFilter();
+}
+
+void TvShowProxyModel::setSortMode(SortMode mode)
+{
+    m_sortMode = mode;
+    invalidate();
+    sort(0, Qt::AscendingOrder);
 }

@@ -30,6 +30,8 @@ public:
         bool includeAdult = false;
         /// \brief Maximum results to return for TMDb searches. Negative values or 0 skip the search.
         int maxResults = 50;
+        /// Whether a scraper may infer a year from the query itself.
+        bool parseYear = true;
     };
 
     /// \brief Search result of a movie search request.
@@ -45,7 +47,19 @@ public:
         MovieIdentifier identifier;
     };
 
+    struct ParsedQuery
+    {
+        QString title;
+        int year = 0;
+    };
+
 public:
+    /// Remove trailing bracketed metadata and retain a bracketed release year.
+    static ParsedQuery parseSearchQuery(const QString& query);
+    static bool matchesReleaseYear(const Result& result, int year);
+    /// Prefer the first result within two years, otherwise preserve scraper order.
+    static int preferredResultIndex(const QVector<Result>& results, int year);
+
     /// \brief Extract the title and year from a search query.
     /// \details This function checks for common patterns and extract the title
     ///          and year if a pattern matches.

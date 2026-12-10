@@ -42,6 +42,29 @@
         </widget>
        </item>
        <item>
+        <widget class="QLabel" name="lblMovieSearchFallbacks">
+         <property name="text">
+          <string>Initial search fallbacks (tried in order after the title scraper; drag to reorder):</string>
+         </property>
+         <property name="wordWrap">
+          <bool>true</bool>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QListWidget" name="movieSearchFallbacks">
+         <property name="maximumHeight">
+          <number>120</number>
+         </property>
+         <property name="dragDropMode">
+          <enum>QAbstractItemView::InternalMove</enum>
+         </property>
+         <property name="defaultDropAction">
+          <enum>Qt::MoveAction</enum>
+         </property>
+        </widget>
+       </item>
+       <item>
         <widget class="QTableWidget" name="customScraperTable">
          <property name="sizePolicy">
           <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
@@ -71,7 +94,12 @@
          </column>
          <column>
           <property name="text">
-           <string>Scraper</string>
+           <string>Primary scraper</string>
+          </property>
+         </column>
+         <column>
+          <property name="text">
+           <string>Fallback scraper</string>
           </property>
          </column>
         </widget>

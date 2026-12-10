@@ -49,23 +49,25 @@ void TmdbMovieSearchJob::doStart()
     } else {
         QUrl newUrl(m_api.getMovieSearchUrl(searchStr, config().locale, config().includeAdult, {}));
         url.swap(newUrl);
-        QVector<QRegularExpression> rxYears;
-        rxYears << QRegularExpression(R"(^(.*) \((\d{4})\)$)") << QRegularExpression("^(.*) (\\d{4})$")
-                << QRegularExpression("^(.*) - (\\d{4})$");
-        for (QRegularExpression& rxYear : rxYears) {
-            rxYear.setPatternOptions(
-                QRegularExpression::InvertedGreedinessOption | QRegularExpression::DotMatchesEverythingOption);
+        if (config().parseYear) {
+            QVector<QRegularExpression> rxYears;
+            rxYears << QRegularExpression(R"(^(.*) \((\d{4})\)$)") << QRegularExpression("^(.*) (\\d{4})$")
+                    << QRegularExpression("^(.*) - (\\d{4})$");
+            for (QRegularExpression& rxYear : rxYears) {
+                rxYear.setPatternOptions(
+                    QRegularExpression::InvertedGreedinessOption | QRegularExpression::DotMatchesEverythingOption);
 
-            QRegularExpressionMatch match = rxYear.match(searchStr);
-            if (match.hasMatch()) {
-                searchTitle = match.captured(1);
-                searchYear = match.captured(2);
-                QUrl newSearchUrl = m_api.getMovieSearchUrl(searchTitle,
-                    config().locale,
-                    config().includeAdult,
-                    TmdbApi::UrlParameterMap{{TmdbApi::ApiUrlParameter::YEAR, searchYear}});
-                url.swap(newSearchUrl);
-                break;
+                QRegularExpressionMatch match = rxYear.match(searchStr);
+                if (match.hasMatch()) {
+                    searchTitle = match.captured(1);
+                    searchYear = match.captured(2);
+                    QUrl newSearchUrl = m_api.getMovieSearchUrl(searchTitle,
+                        config().locale,
+                        config().includeAdult,
+                        TmdbApi::UrlParameterMap{{TmdbApi::ApiUrlParameter::YEAR, searchYear}});
+                    url.swap(newSearchUrl);
+                    break;
+                }
             }
         }
     }

@@ -18,6 +18,7 @@ static constexpr char KEY_ALL_DATA_FILES[] = "AllDataFiles";
 static constexpr char KEY_AUTO_LOAD_STREAM_DETAILS[] = "AutoLoadStreamDetails";
 static constexpr char KEY_CHECK_FOR_UPDATES[] = "CheckForUpdates";
 static constexpr char KEY_CUSTOM_MOVIE_SCRAPER[] = "CustomMovieScraper";
+static constexpr char KEY_CUSTOM_MOVIE_SEARCH_FALLBACKS[] = "CustomMovieSearchFallbacks";
 static constexpr char KEY_CUSTOM_TV_SCRAPER_SHOW[] = "CustomTvScraperShow";
 static constexpr char KEY_CUSTOM_TV_SCRAPER_EPISODE[] = "CustomTvScraperEpisode";
 static constexpr char KEY_DONATED[] = "Donated";
@@ -312,13 +313,17 @@ void Settings::loadSettings()
     }
 
     m_customMovieScraper.clear();
+    m_customMovieScraperFallback.clear();
     int customMovieScraperSize = settings()->beginReadArray(KEY_CUSTOM_MOVIE_SCRAPER);
     for (int i = 0; i < customMovieScraperSize; ++i) {
         settings()->setArrayIndex(i);
         m_customMovieScraper.insert(
             MovieScraperInfo(settings()->value("Info").toInt()), settings()->value("Scraper").toString());
+        m_customMovieScraperFallback.insert(
+            MovieScraperInfo(settings()->value("Info").toInt()), settings()->value("Fallback").toString());
     }
     settings()->endArray();
+    m_customMovieSearchFallbacks = settings()->value(KEY_CUSTOM_MOVIE_SEARCH_FALLBACKS).toStringList();
 
     // ------------------------------------------------------------------------
 
@@ -427,8 +432,11 @@ void Settings::saveSettings()
         settings()->setArrayIndex(i++);
         settings()->setValue("Info", static_cast<int>(it.key()));
         settings()->setValue("Scraper", it.value());
+        settings()->setValue("Fallback", m_customMovieScraperFallback.value(it.key()));
     }
     settings()->endArray();
+
+    settings()->setValue(KEY_CUSTOM_MOVIE_SEARCH_FALLBACKS, m_customMovieSearchFallbacks);
 
     {
         i = 0;
@@ -945,9 +953,29 @@ const QMap<MovieScraperInfo, QString>& Settings::customMovieScraper() const
     return m_customMovieScraper;
 }
 
+const QMap<MovieScraperInfo, QString>& Settings::customMovieScraperFallback() const
+{
+    return m_customMovieScraperFallback;
+}
+
+void Settings::setCustomMovieScraperFallback(QMap<MovieScraperInfo, QString> fallback)
+{
+    m_customMovieScraperFallback = std::move(fallback);
+}
+
 void Settings::setCustomMovieScraper(QMap<MovieScraperInfo, QString> customMovieScraper)
 {
     m_customMovieScraper = std::move(customMovieScraper);
+}
+
+const QStringList& Settings::customMovieSearchFallbacks() const
+{
+    return m_customMovieSearchFallbacks;
+}
+
+void Settings::setCustomMovieSearchFallbacks(QStringList scrapers)
+{
+    m_customMovieSearchFallbacks = std::move(scrapers);
 }
 
 const QMap<ShowScraperInfo, QString>& Settings::customTvScraperShow() const

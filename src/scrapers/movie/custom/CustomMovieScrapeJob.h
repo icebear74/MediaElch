@@ -21,6 +21,12 @@ public:
     {
         /// \brief Actual custom scraper configuration.
         QHash<MovieScraper*, MovieScrapeJob::Config> scraperMap;
+        QHash<MovieScraper*, MovieScrapeJob::Config> fallbackMap;
+        QSet<MovieScraperInfo> fallbackDetails;
+        QStringList errors;
+        QMap<MovieScraperInfo, QString> unavailableFallbacks;
+        QSet<MovieScraperInfo> deferredFallbackErrors;
+        QMap<MovieScraperInfo, MovieScraper*> fanartFallbacks;
     };
 
 public:
@@ -28,6 +34,8 @@ public:
     ~CustomMovieScrapeJob() override = default;
 
     void doStart() override;
+    QSet<MovieScraperInfo> successfulDetails() const override { return m_successfulDetails; }
+    QMap<MovieScraperInfo, QString> deferredFallbackErrors() const;
 
 private slots:
     /// \brief   Signal handler when a sub-scraper is finished.
@@ -35,10 +43,17 @@ private slots:
     ///          scrapers.  If one of them is finished, this slot is called.
     ///          If all scrapers are finished, loadFinished() is emitted.
     void onScraperFinished(mediaelch::scraper::MovieScrapeJob* scrapeJob);
+    void startFallbacks();
 
 private:
     CustomScraperConfig m_customScraperConfig;
     QVector<MovieScrapeJob*> m_jobs;
+    QHash<MovieScrapeJob*, QString> m_jobNames;
+    QHash<MovieScrapeJob*, MovieScraper*> m_jobScrapers;
+    QSet<MovieScraperInfo> m_successfulDetails;
+    bool m_loadingFallbacks{false};
+    QStringList m_errors;
+    QMap<MovieScraperInfo, QString> m_deferredErrors;
 };
 
 } // namespace scraper

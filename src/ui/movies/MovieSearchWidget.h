@@ -90,6 +90,7 @@ private:
     /// \details Returns true if the scraper was selected, otherwise false.
     bool changeScraperTo(const QString& scraperId);
     void createCustomScraperListLabel();
+    void continueCustomScraping();
 
     void showError(const QString& message);
     void showSuccess(const QString& message);
@@ -105,6 +106,7 @@ private:
 
     // Selected scraper or the currently used scraper for the custom movie scraper.
     mediaelch::scraper::MovieScraper* m_currentScraper{nullptr};
+    mediaelch::scraper::MovieScraper* m_initialSearchScraper{nullptr};
     QPointer<mediaelch::scraper::MovieSearchJob> m_currentSearchJob{nullptr};
 
     QString m_scraperMovieId;
@@ -112,9 +114,13 @@ private:
 
     QHash<mediaelch::scraper::MovieScraper*, mediaelch::scraper::MovieIdentifier> m_customScraperIds;
     QVector<QString> m_customScrapersLeft;
+    QStringList m_incompatibleSearchSources;
 
     mediaelch::Locale m_currentLanguage = mediaelch::Locale::English;
     ImdbId m_imdbId;
     TmdbId m_tmdbId;
     QString m_searchString;
+    int m_searchYear = 0;
+    bool m_resolvingImdbId = false;
+    unsigned int m_searchGeneration = 0;
 };

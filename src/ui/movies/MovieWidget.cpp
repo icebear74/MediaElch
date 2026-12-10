@@ -441,7 +441,8 @@ void MovieWidget::startScraperSearch()
     QSet<MovieScraperInfo> infosToLoad = searchWidget->infosToLoad();
 
     QHash<MovieScraper*, MovieIdentifier> ids;
-    if (searchWidget->scraperId() == CustomMovieScraper::ID) {
+    const bool isCustom = searchWidget->scraperId() == CustomMovieScraper::ID;
+    if (isCustom) {
         ids = searchWidget->customScraperIds();
 
     } else {
@@ -450,7 +451,7 @@ void MovieWidget::startScraperSearch()
         auto id = MovieIdentifier(searchWidget->scraperMovieId());
         ids.insert(scraper, id);
     }
-    m_movie->controller()->loadData(ids, searchWidget->scraperLocale(), infosToLoad);
+    m_movie->controller()->loadData(ids, searchWidget->scraperLocale(), infosToLoad, isCustom);
     searchWidget->deleteLater();
 }
 

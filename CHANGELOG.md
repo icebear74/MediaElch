@@ -15,6 +15,8 @@
 
 ### Fixed
 
+- TV lists: Switching the sort criterion reorders existing rows; scrape-status
+  filters consistently match the show, and extra artwork colors are no longer inverted.
 - TV shows: Failed scrapes preserve existing metadata, and failed episode saves
   retain unsaved edits, including multi-episode files.
 - Artwork: Removing a replacement thumbnail still deletes the original file;
@@ -31,6 +33,12 @@
     You had to select another episode again (#1896)
   - TV shows are sorted according to their sort-title (#1927)
   - Custom movie scraper can now skip scrapers without any result (#1979)
+  - The custom movie scraper supports ordered, configurable fallback sources for the initial movie search.
+  - After selecting a movie, the custom scraper reuses known IMDb and TMDB IDs for compatible detail sources
+    instead of requiring a redundant search.
+  - Movie scraper errors are reported instead of silently overwriting existing details with empty results.
+  - Movie searches remove trailing bracketed metadata and highlight results within two years of a bracketed release year.
+    Automatic multi-scraping prefers such matches without filtering out other results.
 - HotMovies/AdultDvdEmpire: Search works again (#1811)
 - IMDb:
   - Scraping of was completely broken; it is fixed again (#1889)
@@ -70,6 +78,8 @@
   - If there is a syntax error in the `<value>`s or `{conditions}`, the field will by
     highlighted red and the tooltip will tell you what the issue is (#1840)
 - Custom Movie Scraper:
+  - Each movie field can optionally use a fallback source when its primary source fails or returns no value.
+    Fallback sources may require an additional movie search; Fanart.tv artwork can fall back to a movie scraper.
   - Outline can now be scraped separately from overview (#1975)
 
 ## 2.12.0 - 2024-10-13

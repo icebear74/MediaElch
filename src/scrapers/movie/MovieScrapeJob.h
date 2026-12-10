@@ -45,6 +45,11 @@ public:
 
     ELCH_NODISCARD const Config& config() const { return m_config; }
     ELCH_NODISCARD const ScraperError& scraperError() const;
+    /// Details safe to merge, including any explicitly reported partial success.
+    ELCH_NODISCARD virtual QSet<MovieScraperInfo> successfulDetails() const
+    {
+        return hasError() ? QSet<MovieScraperInfo>{} : m_config.details;
+    }
 
 signals:
     /// \brief   Signal emitted when the scrape job has finished.

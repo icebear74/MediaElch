@@ -67,7 +67,7 @@
    <item>
     <widget class="MyLineEdit" name="searchString">
      <property name="toolTip">
-      <string>Search by title. When using IMDb, you can also enter an IMDb ID (tt...). For TMDB, prefix the ID with &quot;id&quot; (for example, id195927). Press Enter to search with the selected scraper.</string>
+      <string>Search by title. Trailing bracketed metadata is removed from the search. A year in brackets highlights matching results within two years. When using IMDb, you can also enter an IMDb ID (tt...). For TMDB, prefix the ID with &quot;id&quot; (for example, id195927). Press Enter to search with the selected scraper.</string>
      </property>
     </widget>
    </item>

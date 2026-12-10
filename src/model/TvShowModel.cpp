@@ -22,36 +22,53 @@ TvShowModel::TvShowModel(QObject* parent) : QAbstractItemModel(parent)
     m_icons.insert(TvShowRoles::HasCharacterArt, {});
     m_icons.insert(TvShowRoles::HasBanner, {});
 
-    m_icons[TvShowRoles::HasPoster].insert(false, iconWithMediaStatusColor("viewimage", MediaStatusState::RED));
-    m_icons[TvShowRoles::HasPoster].insert(true, iconWithMediaStatusColor("viewimage", MediaStatusState::GREEN));
+    m_icons[TvShowRoles::HasPoster].insert(static_cast<int>(MediaStatusState::RED),
+        iconWithMediaStatusColor("viewimage", MediaStatusState::RED));
+    m_icons[TvShowRoles::HasPoster].insert(static_cast<int>(MediaStatusState::GREEN),
+        iconWithMediaStatusColor("viewimage", MediaStatusState::GREEN));
+    m_icons[TvShowRoles::HasPoster].insert(
+        static_cast<int>(MediaStatusState::YELLOW), iconWithMediaStatusColor("viewimage", MediaStatusState::YELLOW));
 
-    m_icons[TvShowRoles::HasFanart].insert(false, iconWithMediaStatusColor("tool_imageeffects", MediaStatusState::RED));
-    m_icons[TvShowRoles::HasFanart].insert(
-        true, iconWithMediaStatusColor("tool_imageeffects", MediaStatusState::GREEN));
+    m_icons[TvShowRoles::HasFanart].insert(static_cast<int>(MediaStatusState::RED),
+        iconWithMediaStatusColor("tool_imageeffects", MediaStatusState::RED));
+    m_icons[TvShowRoles::HasFanart].insert(static_cast<int>(MediaStatusState::GREEN),
+        iconWithMediaStatusColor("tool_imageeffects", MediaStatusState::GREEN));
+    m_icons[TvShowRoles::HasFanart].insert(static_cast<int>(MediaStatusState::YELLOW),
+        iconWithMediaStatusColor("tool_imageeffects", MediaStatusState::YELLOW));
 
     m_icons[TvShowRoles::HasExtraFanart].insert(
-        false, iconWithMediaStatusColor("media-album-cover", MediaStatusState::RED));
+        static_cast<int>(MediaStatusState::RED), iconWithMediaStatusColor("media-album-cover", MediaStatusState::RED));
     m_icons[TvShowRoles::HasExtraFanart].insert(
-        true, iconWithMediaStatusColor("media-album-cover", MediaStatusState::GREEN));
+        static_cast<int>(MediaStatusState::GREEN), iconWithMediaStatusColor("media-album-cover", MediaStatusState::GREEN));
 
-    m_icons[TvShowRoles::HasThumb].insert(false, iconWithMediaStatusColor("viewimage", MediaStatusState::RED));
-    m_icons[TvShowRoles::HasThumb].insert(true, iconWithMediaStatusColor("viewimage", MediaStatusState::GREEN));
+    m_icons[TvShowRoles::HasThumb].insert(
+        static_cast<int>(MediaStatusState::RED), iconWithMediaStatusColor("viewimage", MediaStatusState::RED));
+    m_icons[TvShowRoles::HasThumb].insert(
+        static_cast<int>(MediaStatusState::GREEN), iconWithMediaStatusColor("viewimage", MediaStatusState::GREEN));
+    m_icons[TvShowRoles::HasThumb].insert(
+        static_cast<int>(MediaStatusState::YELLOW), iconWithMediaStatusColor("viewimage", MediaStatusState::YELLOW));
 
-    m_icons[TvShowRoles::HasLogo].insert(false, iconWithMediaStatusColor("filmgrain", MediaStatusState::RED));
-    m_icons[TvShowRoles::HasLogo].insert(true, iconWithMediaStatusColor("filmgrain", MediaStatusState::GREEN));
+    m_icons[TvShowRoles::HasLogo].insert(
+        static_cast<int>(MediaStatusState::RED), iconWithMediaStatusColor("filmgrain", MediaStatusState::RED));
+    m_icons[TvShowRoles::HasLogo].insert(
+        static_cast<int>(MediaStatusState::GREEN), iconWithMediaStatusColor("filmgrain", MediaStatusState::GREEN));
 
     m_icons[TvShowRoles::HasClearArt].insert(
-        false, iconWithMediaStatusColor("tools-media-optical-burn-image", MediaStatusState::RED));
+        static_cast<int>(MediaStatusState::RED), iconWithMediaStatusColor("tools-media-optical-burn-image", MediaStatusState::RED));
     m_icons[TvShowRoles::HasClearArt].insert(
-        true, iconWithMediaStatusColor("tools-media-optical-burn-image", MediaStatusState::GREEN));
+        static_cast<int>(MediaStatusState::GREEN), iconWithMediaStatusColor("tools-media-optical-burn-image", MediaStatusState::GREEN));
 
     m_icons[TvShowRoles::HasCharacterArt].insert(
-        false, iconWithMediaStatusColor("edit-image-face-show", MediaStatusState::RED));
+        static_cast<int>(MediaStatusState::RED), iconWithMediaStatusColor("edit-image-face-show", MediaStatusState::RED));
     m_icons[TvShowRoles::HasCharacterArt].insert(
-        true, iconWithMediaStatusColor("edit-image-face-show", MediaStatusState::GREEN));
+        static_cast<int>(MediaStatusState::GREEN), iconWithMediaStatusColor("edit-image-face-show", MediaStatusState::GREEN));
 
-    m_icons[TvShowRoles::HasBanner].insert(false, iconWithMediaStatusColor("insert-image", MediaStatusState::RED));
-    m_icons[TvShowRoles::HasBanner].insert(true, iconWithMediaStatusColor("insert-image", MediaStatusState::GREEN));
+    m_icons[TvShowRoles::HasBanner].insert(
+        static_cast<int>(MediaStatusState::RED), iconWithMediaStatusColor("insert-image", MediaStatusState::RED));
+    m_icons[TvShowRoles::HasBanner].insert(
+        static_cast<int>(MediaStatusState::GREEN), iconWithMediaStatusColor("insert-image", MediaStatusState::GREEN));
+    m_icons[TvShowRoles::HasBanner].insert(static_cast<int>(MediaStatusState::YELLOW),
+        iconWithMediaStatusColor("insert-image", MediaStatusState::YELLOW));
 }
 
 int TvShowModel::columnCount(const QModelIndex& parent) const
@@ -85,7 +102,30 @@ QVariant TvShowModel::data(const QModelIndex& index, int role) const
             }
             const QVariant value = item.data(detail);
             if (value.isValid()) {
-                return m_icons.value(iconRole).value(value.toBool());
+                const bool hasImage = value.toBool();
+                if (!hasImage) {
+                    return m_icons.value(iconRole).value(static_cast<int>(MediaStatusState::RED));
+                }
+
+                if (item.type() == TvShowType::TvShow) {
+                    const auto* showItem = dynamic_cast<const TvShowModelItem*>(&item);
+                    const int seasonImageColumn = iconRole == TvShowRoles::HasPoster ? 102
+                                                 : iconRole == TvShowRoles::HasFanart ? 104
+                                                 : iconRole == TvShowRoles::HasThumb ? 106
+                                                 : iconRole == TvShowRoles::HasBanner ? 101
+                                                                                      : 0;
+                    if (showItem != nullptr && seasonImageColumn != 0 && !showItem->seasons().isEmpty()) {
+                        const bool missingSeasonImage = std::any_of(showItem->seasons().cbegin(),
+                            showItem->seasons().cend(),
+                            [seasonImageColumn](const SeasonModelItem* season) {
+                                return !season->data(seasonImageColumn).toBool();
+                            });
+                        if (missingSeasonImage) {
+                            return m_icons.value(iconRole).value(static_cast<int>(MediaStatusState::YELLOW));
+                        }
+                    }
+                }
+                return m_icons.value(iconRole).value(static_cast<int>(MediaStatusState::GREEN));
             }
         } else if (role == Qt::ToolTipRole) {
             switch (index.column()) {
@@ -122,6 +162,14 @@ QVariant TvShowModel::data(const QModelIndex& index, int role) const
             return helper::appendArticle(title);
         }
         return sortTitle;
+    }
+    if (item.type() == TvShowType::TvShow) {
+        if (role == TvShowRoles::FirstAiredRole) {
+            return item.tvShow()->firstAired();
+        }
+        if (role == TvShowRoles::ScrapedRole) {
+            return item.tvShow()->infoLoaded();
+        }
     }
 
     switch (role) {
@@ -303,6 +351,9 @@ void TvShowModel::onSigChanged(TvShowModelItem* showItem, SeasonModelItem* seaso
 
 void TvShowModel::onShowChanged(TvShow* show)
 {
+    for (SeasonModelItem* season : show->modelItem()->seasons()) {
+        season->invalidateArtworkCache();
+    }
     const QModelIndex modelIndex = index(show->modelItem()->indexInParent(), 0);
 
     // Season names may have changed
