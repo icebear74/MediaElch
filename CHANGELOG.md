@@ -49,6 +49,8 @@
   Thanks to GitHub user `@Quppa` for the help!
 - Music: If an album's cover can't be found, MediaElch may have crashed (#1918)
 - Renamer:
+  - Multi-part movie subtitles stay associated with their original video part;
+    failed renames retain existing paths, including shared episode files.
   - Existing destinations, including symlink targets, are not overwritten.
   - When the target movie folder already existed, the collision counter was
     appended repeatedly ("Movie 1 2 3") instead of counting up ("Movie 2")
