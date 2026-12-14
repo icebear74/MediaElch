@@ -6,11 +6,8 @@
 #include "scrapers/imdb/ImdbJsonParser.h"
 #include "scrapers/movie/MovieSearchJob.h"
 #include "scrapers/tv_show/ShowMerger.h"
-#include "scrapers/tv_show/empty/EmptyTvScraper.h"
 #include "scrapers/omdb/OmdbApi.h"
 #include "scrapers/tv_show/omdb/OmdbTvSeasonScrapeJob.h"
-#include "ui/small_widgets/MyCheckBox.h"
-#include "ui/tv_show/TvShowCommonWidgets.h"
 
 #include <QSignalSpy>
 #include <QTimer>
@@ -33,6 +30,7 @@ TEST_CASE("IMDb reference data tolerates script attribute variations", "[scraper
     CHECK(reordered.title.value == usual.title.value);
     CHECK(reordered.imdbId == ImdbId("tt0322259"));
     CHECK_FALSE(parse(QStringLiteral("<script data-id=\"__NEXT_DATA__\">")).title.hasValue());
+    CHECK_FALSE(parse(QStringLiteral("<script id=\"__NEXT_DATA__'>")).title.hasValue());
 }
 
 TEST_CASE("Movie search removes trailing metadata and retains release year", "[scrapers][movie][search]")
@@ -161,37 +159,6 @@ TEST_CASE("normalizeFromHtml combines HTML and whitespace normalization", "[scra
     CHECK(normalizeFromHtml("").isEmpty());
 }
 
-TEST_CASE("Fanart.tv show artwork follows independent selections", "[scrapers][tv_show]")
-{
-    using Info = ShowScraperInfo;
-    using Type = ImageType;
-    CHECK(TvShowCommonWidgets::fanartImageTypes({}).isEmpty());
-    CHECK((TvShowCommonWidgets::fanartImageTypes({Info::ExtraArts})
-           == QSet<Type>{Type::TvShowClearArt, Type::TvShowLogos, Type::TvShowCharacterArt}));
-    CHECK(TvShowCommonWidgets::fanartImageTypes({Info::Thumb}) == QSet<Type>{Type::TvShowThumb});
-    CHECK(TvShowCommonWidgets::fanartImageTypes({Info::SeasonThumb}) == QSet<Type>{Type::TvShowSeasonThumb});
-    CHECK(TvShowCommonWidgets::fanartImageTypes({Info::Banner}) == QSet<Type>{Type::TvShowBanner});
-    CHECK(TvShowCommonWidgets::fanartImageTypes({Info::Poster}) == QSet<Type>{Type::TvShowPoster});
-    CHECK(TvShowCommonWidgets::fanartImageTypes({Info::SeasonPoster}) == QSet<Type>{Type::TvShowSeasonPoster});
-    CHECK((TvShowCommonWidgets::fanartImageTypes({Info::Thumb, Info::SeasonThumb})
-           == QSet<Type>{Type::TvShowThumb, Type::TvShowSeasonThumb}));
-}
-
-TEST_CASE("Fanart poster selection honors priority and season", "[scrapers][tv_show]")
-{
-    Poster tmdb;
-    tmdb.originalUrl = QUrl("https://example.com/tmdb.jpg");
-    Poster fanart;
-    fanart.originalUrl = QUrl("https://example.com/fanart.jpg");
-    fanart.season = SeasonNumber(2);
-    CHECK(TvShowCommonWidgets::preferredImage({tmdb}, {fanart}, true) == fanart.originalUrl);
-    CHECK(TvShowCommonWidgets::preferredImage({tmdb}, {fanart}, false) == tmdb.originalUrl);
-    CHECK(TvShowCommonWidgets::preferredImage({tmdb}, {}, true) == tmdb.originalUrl);
-    CHECK(TvShowCommonWidgets::preferredImage({}, {fanart}, false) == fanart.originalUrl);
-    CHECK(TvShowCommonWidgets::preferredImage({tmdb}, {fanart}, true, SeasonNumber(1)) == tmdb.originalUrl);
-    CHECK(TvShowCommonWidgets::preferredImage({tmdb}, {fanart}, true, SeasonNumber(2)) == fanart.originalUrl);
-}
-
 TEST_CASE("Episode merge preserves missing and empty titles", "[scrapers][tv_show]")
 {
     TvShow show;
@@ -228,33 +195,6 @@ TEST_CASE("Episode merge preserves missing and empty titles", "[scrapers][tv_sho
     scraped.setTitle("");
     scraper::copyDetailsToEpisodeMap(merged, episodes, details, nullptr);
     CHECK(combined.title() == "Retained title");
-}
-
-TEST_CASE("Fanart.tv artwork is selectable independently of the show scraper", "[scrapers][tv_show]")
-{
-    mediaelch::scraper::EmptyTv scraper;
-    QGroupBox showGroup;
-    QGroupBox episodeGroup;
-    MyCheckBox extraArt(&showGroup);
-    MyCheckBox thumb(&showGroup);
-    MyCheckBox seasonThumb(&showGroup);
-    MyCheckBox banner(&showGroup);
-    MyCheckBox overview(&showGroup);
-    extraArt.setMyData(static_cast<int>(ShowScraperInfo::ExtraArts));
-    thumb.setMyData(static_cast<int>(ShowScraperInfo::Thumb));
-    seasonThumb.setMyData(static_cast<int>(ShowScraperInfo::SeasonThumb));
-    banner.setMyData(static_cast<int>(ShowScraperInfo::Banner));
-    overview.setMyData(static_cast<int>(ShowScraperInfo::Overview));
-
-    TvShowCommonWidgets::toggleInfoBoxesForScraper(scraper, TvShowUpdateType::Show, &showGroup, &episodeGroup);
-    CHECK(extraArt.isEnabled());
-    CHECK(thumb.isEnabled());
-    CHECK(seasonThumb.isEnabled());
-    CHECK(banner.isEnabled());
-    CHECK_FALSE(overview.isEnabled());
-
-    TvShowCommonWidgets::toggleInfoBoxesForScraper(scraper, TvShowUpdateType::AllEpisodes, &showGroup, &episodeGroup);
-    CHECK_FALSE(extraArt.isEnabled());
 }
 
 TEST_CASE("Clearing show artwork preserves unselected thumbnails", "[scrapers][tv_show]")

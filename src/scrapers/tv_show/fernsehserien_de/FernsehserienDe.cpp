@@ -678,10 +678,26 @@ void FernsehserienDeSeasonScrapeJob::parseSeasonPageAndStartLoading(const QStrin
         allEpisodes.push_back(EpisodeEntry{next.seasonNumber, next.episodeNumber, next.id});
     }
 
-    const bool singleSeasonWithoutSeasonNumbers =
-        config().seasons.contains(SeasonNumber(1)) && hasOnlySeasonlessEpisodes(allEpisodes);
+    m_unnumberedSeasonIsFirst = config().seasons.contains(SeasonNumber(1)) && hasOnlySeasonlessEpisodes(allEpisodes);
 
-    if (config().shouldLoadAllSeasons() || singleSeasonWithoutSeasonNumbers) {
+    if (m_unnumberedSeasonIsFirst) {
+        QSet<EpisodeNumber> seen;
+        QSet<EpisodeNumber> duplicates;
+        for (const EpisodeEntry& entry : allEpisodes) {
+            if (seen.contains(entry.episodeNumber)) {
+                duplicates.insert(entry.episodeNumber);
+            }
+            seen.insert(entry.episodeNumber);
+        }
+        for (const EpisodeEntry& entry : allEpisodes) {
+            if (entry.episodeNumber == EpisodeNumber::NoEpisode || duplicates.contains(entry.episodeNumber)) {
+                qCWarning(generic) << "[Fernsehserien] Skipping seasonless episode with missing or ambiguous number:"
+                                   << entry.id;
+            } else {
+                m_episodeIds.push_back(entry);
+            }
+        }
+    } else if (config().shouldLoadAllSeasons()) {
         m_episodeIds = allEpisodes;
     } else {
         // Use only those seasons that are actually requested
@@ -712,10 +728,7 @@ void FernsehserienDeSeasonScrapeJob::loadNextEpisode()
         if (!job->hasError()) {
             auto* episode = new TvShowEpisode({}, this);
             copyDetailsToEpisode(*episode, job->episode(), job->config().details);
-            const SeasonNumber season = next.seasonNumber == SeasonNumber::NoSeason
-                                            && config().seasons.contains(SeasonNumber(1))
-                                        ? SeasonNumber(1)
-                                        : next.seasonNumber;
+            const SeasonNumber season = m_unnumberedSeasonIsFirst ? SeasonNumber(1) : next.seasonNumber;
             episode->setSeason(season);
             episode->setEpisode(next.episodeNumber);
 
@@ -859,6 +872,7 @@ void FernsehserienDeEpisodeScrapeJob::parseAndLoadEpisodeIdFromSeason(const QStr
     }
 
     if (episodeId.isEmpty() && config().identifier.seasonNumber == SeasonNumber(1)
+        && config().identifier.episodeNumber != EpisodeNumber::NoEpisode
         && hasOnlySeasonlessEpisodes(episodes)) {
         for (const EpisodeListParser::Result& next : episodes) {
             if (next.episodeNumber == config().identifier.episodeNumber) {
