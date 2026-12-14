@@ -39,6 +39,11 @@ TEST_CASE("IMDb reference data tolerates script attribute variations", "[scraper
     REQUIRE(afterDecoy.title.hasValue());
     CHECK(afterDecoy.title.value == usual.title.value);
     CHECK_FALSE(scraper::ImdbJsonParser::parseFromReferencePage(decoy, Locale::English).title.hasValue());
+    CHECK_FALSE(parse(QStringLiteral("<script id=\"__next_data__\">")).title.hasValue());
+    const auto afterLowercaseId = parse(QStringLiteral(
+        "<script id=\"__next_data__\">{}</script><SCRIPT ID='__NEXT_DATA__'>"));
+    REQUIRE(afterLowercaseId.title.hasValue());
+    CHECK(afterLowercaseId.title.value == usual.title.value);
 }
 
 TEST_CASE("Movie search removes trailing metadata and retains release year", "[scrapers][movie][search]")

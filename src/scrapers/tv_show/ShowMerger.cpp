@@ -278,7 +278,11 @@ void copyDetailsToShowEpisodes(TvShow& target,
             episode->setInfosToLoad(availableDetails);
             const bool hadChanges = episode->hasChanged();
             episode->clear(availableDetails);
-            copyDetailsToEpisode(*episode, *scraped, availableDetails);
+            auto detailsToMerge = availableDetails;
+            if (details.contains(EpisodeScraperInfo::Thumbnail)) {
+                detailsToMerge.insert(EpisodeScraperInfo::Thumbnail);
+            }
+            copyDetailsToEpisode(*episode, *scraped, detailsToMerge);
             if (hadChanges) {
                 episode->setChanged(true);
             }
