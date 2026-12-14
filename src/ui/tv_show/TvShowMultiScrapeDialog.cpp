@@ -910,7 +910,7 @@ void TvShowMultiScrapeDialog::onEpisodeLoadDone(TvShowEpisode* episode, bool suc
                 m_currentEpisode->seasonNumber().toPaddedString(),
                 m_currentEpisode->episodeNumber().toPaddedString()));
 
-    if (m_episodeDetailsToLoad.contains(EpisodeScraperInfo::Thumbnail) && !episode->thumbnail().isEmpty()) {
+    if (episode->infosToLoad().contains(EpisodeScraperInfo::Thumbnail) && !episode->thumbnail().isEmpty()) {
         addDownload(ImageType::TvShowEpisodeThumb, episode->thumbnail(), episode);
         addedNewDownload = true;
     }
