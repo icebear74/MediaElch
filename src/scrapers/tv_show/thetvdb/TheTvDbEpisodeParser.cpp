@@ -94,7 +94,7 @@ void TheTvDbEpisodeParser::parseInfos(const QJsonObject& episodeObj)
         }
     }
 
-    const QString filename = episodeObj.value("filename").toString();
+    const QString filename = episodeObj.value("filename").toString().trimmed();
     if (!filename.isEmpty()) {
         m_episode.setThumbnail(TheTvDbApi::makeFullAssetUrl(QStringLiteral("/banners/%1").arg(filename)));
     }

@@ -222,7 +222,9 @@ static void copyDetailToEpisode(TvShowEpisode& target, const TvShowEpisode& sour
         break;
     }
     case EpisodeScraperInfo::Thumbnail: {
-        target.setThumbnail(source.thumbnail());
+        if (!source.thumbnail().isEmpty()) {
+            target.setThumbnail(source.thumbnail());
+        }
         break;
     }
     case EpisodeScraperInfo::Title: {
@@ -256,6 +258,7 @@ void copyDetailsToShowEpisodes(TvShow& target,
     const QSet<EpisodeScraperInfo>& details)
 {
     for (auto* episode : target.episodes()) {
+        episode->setInfosToLoad({});
         // Either all episodes should be merged or those who don't have all details, yet.
         if (onlyCopyNew && episode->infoLoaded()) {
             continue;
@@ -269,8 +272,16 @@ void copyDetailsToShowEpisodes(TvShow& target,
                                    << episode->seasonNumber() << episode->episodeNumber();
                 availableDetails.remove(EpisodeScraperInfo::Title);
             }
+            if (scraped->thumbnail().isEmpty()) {
+                availableDetails.remove(EpisodeScraperInfo::Thumbnail);
+            }
+            episode->setInfosToLoad(availableDetails);
+            const bool hadChanges = episode->hasChanged();
             episode->clear(availableDetails);
             copyDetailsToEpisode(*episode, *scraped, availableDetails);
+            if (hadChanges) {
+                episode->setChanged(true);
+            }
         } else if (!episode->isDummy()) {
             qCWarning(generic) << "[TvShow] No scraped data for episode; retaining existing details:"
                                << episode->seasonNumber() << episode->episodeNumber();

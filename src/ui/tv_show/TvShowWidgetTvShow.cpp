@@ -777,7 +777,7 @@ void TvShowWidgetTvShow::onLoadDone(TvShow* show, QMap<ImageType, QVector<Poster
 
     if (show->episodeInfosToLoad().contains(EpisodeScraperInfo::Thumbnail)) {
         for (TvShowEpisode* episode : show->scrapedEpisodes()) {
-            if (episode->thumbnail().isEmpty()) {
+            if (episode->thumbnail().isEmpty() || !episode->infosToLoad().contains(EpisodeScraperInfo::Thumbnail)) {
                 continue;
             }
             DownloadManagerElement d;

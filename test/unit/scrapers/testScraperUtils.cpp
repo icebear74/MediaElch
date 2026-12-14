@@ -31,6 +31,14 @@ TEST_CASE("IMDb reference data tolerates script attribute variations", "[scraper
     CHECK(reordered.imdbId == ImdbId("tt0322259"));
     CHECK_FALSE(parse(QStringLiteral("<script data-id=\"__NEXT_DATA__\">")).title.hasValue());
     CHECK_FALSE(parse(QStringLiteral("<script id=\"__NEXT_DATA__'>")).title.hasValue());
+    const QString decoy = QStringLiteral("<script data-info=\" id='__NEXT_DATA__'\">not JSON</script>");
+    const auto afterDecoy = scraper::ImdbJsonParser::parseFromReferencePage(
+        decoy + QStringLiteral("<script data-info='a > b' id=\"__NEXT_DATA__\">") + json
+            + QStringLiteral("</script>"),
+        Locale::English);
+    REQUIRE(afterDecoy.title.hasValue());
+    CHECK(afterDecoy.title.value == usual.title.value);
+    CHECK_FALSE(scraper::ImdbJsonParser::parseFromReferencePage(decoy, Locale::English).title.hasValue());
 }
 
 TEST_CASE("Movie search removes trailing metadata and retains release year", "[scrapers][movie][search]")

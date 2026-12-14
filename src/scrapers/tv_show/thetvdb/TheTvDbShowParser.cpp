@@ -68,7 +68,7 @@ void TheTvDbShowParser::parseActors(const QJsonObject& json)
         actor.id = QString::number(actorObj.value("id").toInt());
         actor.name = actorObj.value("name").toString();
         actor.role = actorObj.value("role").toString();
-        const QString image = actorObj.value("image").toString();
+        const QString image = actorObj.value("image").toString().trimmed();
         if (!image.isEmpty()) {
             actor.thumb = TheTvDbApi::makeFullAssetUrl("/banners/" + image).toString();
         }
@@ -84,7 +84,7 @@ void TheTvDbShowParser::parseImages(const QJsonObject& json)
     for (const auto& imageValue : images) {
         const auto imageObj = imageValue.toObject();
         const QString keyType = imageObj.value("keyType").toString();
-        const QString fileName = imageObj.value("fileName").toString();
+        const QString fileName = imageObj.value("fileName").toString().trimmed();
         if (fileName.isEmpty()) {
             continue;
         }
@@ -92,7 +92,7 @@ void TheTvDbShowParser::parseImages(const QJsonObject& json)
         Poster p;
         p.id = QString::number(imageObj.value("id").toInt());
         p.originalUrl = TheTvDbApi::makeFullAssetUrl("/banners/" + fileName);
-        const QString thumbnail = imageObj.value("thumbnail").toString();
+        const QString thumbnail = imageObj.value("thumbnail").toString().trimmed();
         p.thumbUrl = thumbnail.isEmpty() ? p.originalUrl : TheTvDbApi::makeFullAssetUrl("/banners/" + thumbnail);
 
         const QStringList resolution = imageObj.value("resolution").toString().split('x');

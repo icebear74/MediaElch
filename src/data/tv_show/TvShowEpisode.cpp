@@ -170,6 +170,11 @@ QSet<EpisodeScraperInfo> TvShowEpisode::infosToLoad()
     return m_infosToLoad;
 }
 
+void TvShowEpisode::setInfosToLoad(QSet<EpisodeScraperInfo> infos)
+{
+    m_infosToLoad = std::move(infos);
+}
+
 /**
  * \brief Load data using a MediaCenterInterface
  * \param mediaCenterInterface MediaCenterInterface to use
@@ -277,6 +282,10 @@ void TvShowEpisode::scrapeData(mediaelch::scraper::TvScraper* scraper,
                                << episodeNumber();
             details.remove(EpisodeScraperInfo::Title);
         }
+        if (job->episode().thumbnail().isEmpty()) {
+            details.remove(EpisodeScraperInfo::Thumbnail);
+        }
+        setInfosToLoad(details);
         if (!details.isEmpty()) {
             const bool hadChanges = hasChanged();
             clear(details);

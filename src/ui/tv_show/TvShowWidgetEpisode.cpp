@@ -761,7 +761,7 @@ void TvShowWidgetEpisode::onLoadDone(TvShowEpisode* episode, QSet<EpisodeScraper
     }
 
     QVector<DownloadManagerElement> downloads;
-    if (!episode->thumbnail().isEmpty() && details.contains(EpisodeScraperInfo::Thumbnail)) {
+    if (!episode->thumbnail().isEmpty() && episode->infosToLoad().contains(EpisodeScraperInfo::Thumbnail)) {
         DownloadManagerElement thumbnailDownload;
         thumbnailDownload.imageType = ImageType::TvShowEpisodeThumb;
         thumbnailDownload.url = episode->thumbnail();
