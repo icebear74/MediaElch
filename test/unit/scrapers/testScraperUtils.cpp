@@ -68,6 +68,11 @@ TEST_CASE("IMDb reference data tolerates script attribute variations", "[scraper
     CHECK(parse(QStringLiteral("<style>/* <!-- <script> */</style><script id=\"__NEXT_DATA__\">"))
               .title.hasValue());
     CHECK(parse(QStringLiteral("1 < 2 <script id=\"__NEXT_DATA__\">")).title.hasValue());
+    CHECK(parse(QStringLiteral("<scriptable data-info=\"<!--\"></scriptable>"
+                               "<STYLE>/* <script> */</STYLE ><script id=\"__NEXT_DATA__\">"))
+              .title.hasValue());
+    CHECK(parse(QStringLiteral("<script>const text = '</scripture>';</SCRIPT ><script id=\"__NEXT_DATA__\">"))
+              .title.hasValue());
 }
 
 TEST_CASE("Movie search removes trailing metadata and retains release year", "[scrapers][movie][search]")
